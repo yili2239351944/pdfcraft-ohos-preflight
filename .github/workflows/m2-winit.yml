@@ -1,0 +1,50 @@
+name: m2-winit
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "m2_probe/**"
+      - ".github/workflows/m2-winit.yml"
+
+jobs:
+  ohos-skeleton:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checkout winit fork (ohos branch)
+        uses: actions/checkout@v4
+        with:
+          repository: yili2239351944/winit
+          ref: ohos
+          path: winit
+
+      - name: Rust toolchain (stable + ohos target)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-ohos
+
+      - name: OHOS SDK 7.0 (API 26)
+        uses: openharmony-rs/setup-ohos-sdk@v1.0.1
+        id: ohos-sdk
+        with:
+          version: "7.0"
+
+      - name: winit host check (linux regression guard)
+        run: cargo check --manifest-path winit/Cargo.toml
+
+      - name: winit ohos skeleton check
+        run: cargo check --manifest-path winit/Cargo.toml --target aarch64-unknown-linux-ohos --no-default-features --features rwh_06 --verbose
+
+      - name: Build m2_probe
+        env:
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_LINKER: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}/llvm/bin/aarch64-unknown-linux-ohos-clang
+          CC_aarch64_unknown_linux_ohos: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}/llvm/bin/aarch64-unknown-linux-ohos-clang
+          AR_aarch64_unknown_linux_ohos: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}/llvm/bin/llvm-ar
+        run: |
+          cd m2_probe
+          cargo build --target aarch64-unknown-linux-ohos --release --verbose
+          file target/aarch64-unknown-linux-ohos/release/m2_probe
+          ls -la target/aarch64-unknown-linux-ohos/release/m2_probe
