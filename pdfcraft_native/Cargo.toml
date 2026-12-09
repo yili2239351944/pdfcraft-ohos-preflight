@@ -1,0 +1,21 @@
+[package]
+name = "pdfcraft_native"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# 版本对齐 harmony-contrib/openharmony-ability workspace（crates.io 已核实）
+openharmony-ability = "1.0.0-beta.6"
+openharmony-ability-derive = "1.0.0-beta.5"
+napi-ohos = "1.2"
+napi-derive-ohos = "1.2"
+ohos-hilog-binding = "0.2.6"
+# #[ability] 宏展开会调用 log::info!
+log = "0.4"
+
+[build-dependencies]
+napi-build-ohos = "1.2"
