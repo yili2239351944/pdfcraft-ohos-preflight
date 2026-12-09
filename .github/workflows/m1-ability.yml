@@ -1,0 +1,45 @@
+name: m1-ability
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "pdfcraft_native/**"
+      - ".github/workflows/m1-ability.yml"
+
+jobs:
+  build-so:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust toolchain (stable + ohos target)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-ohos
+
+      - name: OHOS SDK 7.0 (API 26)
+        uses: openharmony-rs/setup-ohos-sdk@v1.0.1
+        id: ohos-sdk
+        with:
+          version: "7.0"
+
+      - name: Build libpdfcraft_native.so
+        env:
+          OHOS_SDK_NATIVE: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_LINKER: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}/llvm/bin/aarch64-unknown-linux-ohos-clang
+          CC_aarch64_unknown_linux_ohos: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}/llvm/bin/aarch64-unknown-linux-ohos-clang
+          AR_aarch64_unknown_linux_ohos: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}/llvm/bin/llvm-ar
+        run: |
+          cd pdfcraft_native
+          cargo build --target aarch64-unknown-linux-ohos --release --verbose
+          file target/aarch64-unknown-linux-ohos/release/libpdfcraft_native.so
+          ls -la target/aarch64-unknown-linux-ohos/release/libpdfcraft_native.so
+
+      - name: Upload .so
+        uses: actions/upload-artifact@v4
+        with:
+          name: libpdfcraft_native
+          path: pdfcraft_native/target/aarch64-unknown-linux-ohos/release/libpdfcraft_native.so
+          if-no-files-found: error
