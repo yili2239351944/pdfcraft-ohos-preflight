@@ -1,0 +1,8 @@
+[package]
+name = "m2_probe"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+winit = { git = "https://github.com/yili2239351944/winit.git", branch = "ohos", default-features = false, features = ["rwh_06"] }
