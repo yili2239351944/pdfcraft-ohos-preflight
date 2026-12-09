@@ -9,7 +9,7 @@ on:
       - ".github/workflows/m2-winit.yml"
 
 jobs:
-  ohos-skeleton:
+  ohos-backend:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,11 +35,18 @@ jobs:
       - name: winit host check (linux regression guard)
         run: cargo check --manifest-path winit/Cargo.toml
 
-      - name: winit ohos skeleton check
+      # openharmony-ability (via napi-ohos build scripts) needs
+      # OHOS_SDK_NATIVE + target CC/AR even for `cargo check`.
+      - name: winit ohos backend check
+        env:
+          OHOS_SDK_NATIVE: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}
+          CC_aarch64_unknown_linux_ohos: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}/llvm/bin/aarch64-unknown-linux-ohos-clang
+          AR_aarch64_unknown_linux_ohos: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}/llvm/bin/llvm-ar
         run: cargo check --manifest-path winit/Cargo.toml --target aarch64-unknown-linux-ohos --no-default-features --features rwh_06 --verbose
 
       - name: Build m2_probe
         env:
+          OHOS_SDK_NATIVE: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_LINKER: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}/llvm/bin/aarch64-unknown-linux-ohos-clang
           CC_aarch64_unknown_linux_ohos: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}/llvm/bin/aarch64-unknown-linux-ohos-clang
           AR_aarch64_unknown_linux_ohos: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}/llvm/bin/llvm-ar
