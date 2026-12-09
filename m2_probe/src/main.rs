@@ -42,7 +42,7 @@ fn main() {
     // the on-device run happens in a later milestone.
     let app = OpenHarmonyApp::default();
 
-    let mut builder = winit::event_loop::EventLoop::<u32>::builder();
+    let mut builder = winit::event_loop::EventLoop::<u32>::with_user_event();
     builder.with_openharmony_app(app.clone());
     let event_loop = builder.build().expect("build ohos event loop");
     let _proxy = event_loop.create_proxy();
