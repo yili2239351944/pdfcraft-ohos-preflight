@@ -26,7 +26,7 @@ impl ApplicationHandler<u32> for ProbeApp {
                 window.outer_size(),
                 window.scale_factor()
             );
-            match window.raw_window_handle() {
+            match window.window_handle() {
                 Ok(handle) => println!("m2-probe: raw window handle: {handle:?}"),
                 Err(err) => println!("m2-probe: raw window handle unavailable: {err}"),
             }
