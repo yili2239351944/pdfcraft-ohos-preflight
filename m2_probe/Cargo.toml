@@ -6,3 +6,4 @@ publish = false
 
 [dependencies]
 winit = { git = "https://github.com/yili2239351944/winit.git", branch = "ohos", default-features = false, features = ["rwh_06"] }
+raw-window-handle = "0.6"
