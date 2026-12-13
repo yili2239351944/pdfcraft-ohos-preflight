@@ -13,9 +13,26 @@ openharmony-ability = "1.0.0-beta.6"
 openharmony-ability-derive = "1.0.0-beta.5"
 napi-ohos = "1.2"
 napi-derive-ohos = "1.2"
-ohos-hilog-binding = "0.2.6"
+ohos-hilog-binding = { version = "0.2.6", features = ["log"] }
 # #[ability] 宏展开会调用 log::info!
 log = "0.4"
 
+# M3: winit OHOS 后端（经 [patch.crates-io] 重定向到我们的 fork，branch ohos）。
+# default-features = false 避免 x11/wayland（OHOS 目标 target_os=linux 会误命中）。
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06"] }
+
+# M3: egui（storytold fork，与 pdfcraft 上游一致）。
+# egui 0.37 起 default_fonts 不再是默认 feature，需显式启用。
+egui = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560", default-features = false, features = ["default_fonts"] }
+# 关闭默认 features：避免 clipboard(arboard/smithay)、links、wayland/x11 与 accesskit。
+egui-winit = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560", default-features = false }
+egui_glow = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560", default-features = false }
+
 [build-dependencies]
 napi-build-ohos = "1.2"
+
+# 依赖包内的 [patch] 不生效（仅根 workspace），因此在这里把
+# crates.io 的 winit 0.30.13 重定向到带 OHOS 后端的 fork：
+# https://github.com/yili2239351944/winit branch ohos（版本恰为 0.30.13，semver 兼容）。
+[patch.crates-io]
+winit = { git = "https://github.com/yili2239351944/winit.git", branch = "ohos" }
