@@ -11,6 +11,10 @@ crate-type = ["cdylib"]
 # 版本对齐 harmony-contrib/openharmony-ability workspace（crates.io 已核实）
 openharmony-ability = "1.0.0-beta.6"
 openharmony-ability-derive = "1.0.0-beta.5"
+# 2026-12-13 发布的 arkui 0.6.8 将 xc-binding 可选依赖升至 ^0.7.0，与
+# openharmony-ability beta.6 的 ohos-xcomponent-binding ^0.6.3 冲突（图内
+# 出现 0.6.3/0.7.0 两版本导致 E0308）。钉死 0.6.7（M1 绿基线）。
+ohos-arkui-binding = "=0.6.7"
 napi-ohos = "1.2"
 napi-derive-ohos = "1.2"
 ohos-hilog-binding = { version = "0.2.6", features = ["log"] }
