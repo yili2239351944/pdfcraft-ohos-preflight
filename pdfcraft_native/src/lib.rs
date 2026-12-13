@@ -112,7 +112,6 @@ impl EguiApp {
         let Some(window) = self.window.clone() else { return };
         let Some(surface) = self.surface else { return };
         let Some(egl) = self.egl.as_ref() else { return };
-        let Some(gl) = self.gl.clone() else { return };
         let Some(painter) = self.painter.as_mut() else { return };
         let Some(egui_winit) = self.egui_winit.as_mut() else { return };
         let ui_data = &mut self.ui_data;
@@ -122,7 +121,7 @@ impl EguiApp {
             return;
         }
 
-        let mut raw_input = egui_winit.take_egui_input(&window);
+        let raw_input = egui_winit.take_egui_input(&window);
 
         // fps 统计（1 秒窗口）。
         ui_data.frames += 1;
@@ -289,7 +288,7 @@ impl ApplicationHandler for EguiApp {
         window.request_redraw();
     }
 
-    fn suspended(&mut self) {
+    fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
         log::info!("m3: suspended");
         // 释放并销毁 surface；GL context 与 painter 纹理保留，
         // 下一个 resume 周期用新 native window 重建 surface。
