@@ -1,0 +1,21 @@
+[package]
+name = "rfd"
+version = "0.17.2"
+edition = "2021"
+publish = false
+description = "OpenHarmony stub of rfd 0.17.2: identical API surface, every dialog answers at once with nothing picked"
+
+[lib]
+name = "rfd"
+path = "src/lib.rs"
+
+[features]
+default = ["xdg-portal", "wayland"]
+common-controls-v6 = []
+file-handle-inner = []
+gtk3 = []
+wayland = []
+xdg-portal = []
+
+[dependencies]
+raw-window-handle = "0.6"

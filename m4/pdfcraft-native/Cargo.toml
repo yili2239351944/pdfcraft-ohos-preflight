@@ -1,0 +1,41 @@
+[package]
+name = "pdfcraft-native"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "PdfCraft on OpenHarmony: the desktop app's bootstrap over the OHOS window backend"
+
+[lib]
+name = "pdfcraft_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+# The app this bootstraps (crates/ui-egui holds all the app code; apps/pdfcraft is the desktop bin).
+pdfcraft-ui-egui = { workspace = true }
+pdfcraft-engine = { workspace = true }
+
+# The framework facade: the runtime the bootstrap installs on the eframe context.
+# ui-egui enables the full feature set on the same crate, so the facade paths below resolve.
+craft = { workspace = true, features = ["ui", "platform", "window"] }
+
+# The window stack, retargeted to the OHOS forks by the workspace root's [patch.crates-io].
+# No "wgpu": the OHOS renderer is glow (direct EGL), and wgpu stays out of the build unit.
+eframe = { workspace = true, features = ["default_fonts", "glow", "persistence", "clipboard"] }
+egui = { workspace = true }
+log = { workspace = true }
+
+# The OpenHarmony ability entry (#[ability]), the napi module registration and the log → hilog
+# bridge. Versions as M3 (the verified green baseline).
+openharmony-ability = "1.0.0-beta.6"
+openharmony-ability-derive = "1.0.0-beta.5"
+ohos-arkui-binding = "=0.6.7"
+napi-ohos = "1.2"
+napi-derive-ohos = "1.2"
+ohos-hilog-binding = { version = "0.2.6", features = ["log"] }
+
+# eframe creates the event loop itself (without `with_openharmony_app`), so the ability goes
+# through winit's global OHOS slot (`set_openharmony_app`), consumed at event-loop build.
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06"] }
+
+[build-dependencies]
+napi-build-ohos = "1.2"

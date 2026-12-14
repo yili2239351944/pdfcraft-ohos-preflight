@@ -1,0 +1,19 @@
+[package]
+name = "arboard"
+version = "3.7.2"
+edition = "2021"
+publish = false
+description = "OpenHarmony stub of arboard 3.7: identical API surface, every operation answers ClipboardNotSupported"
+
+[lib]
+name = "arboard"
+path = "src/lib.rs"
+
+[features]
+default = ["image-data"]
+core-graphics = []
+image = []
+image-data = []
+wayland-data-control = []
+windows-sys = []
+wl-clipboard-rs = []

@@ -1,16 +1,19 @@
-name: m1-ability
+name: m4-pdfcraft
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - "pdfcraft_native/**"
+      - "m4/**"
       - ".github/workflows/m1-ability.yml"
 
 jobs:
   build-so:
     runs-on: ubuntu-latest
+    # PdfCraft's release profile is thin-LTO with one codegen unit: the full graph
+    # (~800 crates) takes a while on the 4-core runner.
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
 
@@ -25,6 +28,42 @@ jobs:
         with:
           version: "7.0"
 
+      # Tag v0.23.2 = commit 1955e5635f37405e001a086eb00f06762d3296a7 (verified).
+      - name: Clone PdfCraft v0.23.2
+        run: |
+          git clone --depth 1 --branch v0.23.2 https://github.com/storytold/pdfcraft pdfcraft
+          git -C pdfcraft log -1 --format='PdfCraft %H'
+
+      - name: Patch the workspace for OpenHarmony
+        run: |
+          set -euxo pipefail
+          EGUI_OHOS_REV="$(cat m4/rev-egui-ohos)"
+          if [ "${EGUI_OHOS_REV}" = "f5025284445ea19c35f746d96fc0b75468b3f560" ]; then
+            echo "::error::m4/rev-egui-ohos still holds the placeholder; set the egui fork ohos-branch commit first"
+            exit 1
+          fi
+          cd pdfcraft
+          # 1) The egui family: our fork's ohos branch (eframe's OHOS glow integration).
+          sed -i "s|https://github.com/storytold/egui.git\", rev = \"f5025284445ea19c35f746d96fc0b75468b3f560|https://github.com/yili2239351944/egui.git\", rev = \"${EGUI_OHOS_REV}\"|g" Cargo.toml
+          test "$(grep -c 'yili2239351944/egui' Cargo.toml)" -eq 14
+          # 2) winit: our fork's ohos HEAD (set_openharmony_app, run_app_openharmony).
+          sed -i "s|https://github.com/storytold/winit.git\", rev = \"0dfcec0eb62fda5904137a63a6dd0c3d83295f45|https://github.com/yili2239351944/winit.git\", rev = \"46ad60bc75b3f596b242fdadf0c765e5ca3b089d\"|" Cargo.toml
+          grep -q 'yili2239351944/winit' Cargo.toml
+          # 3) rfd / arboard stubs, as path patches inside [patch.crates-io]
+          #    (POSIX `r` form: deterministic, no sed `a`-whitespace ambiguity).
+          printf 'rfd = { path = "ohos/stubs/rfd" }\narboard = { path = "ohos/stubs/arboard" }\n' > /tmp/stub-patch-lines
+          sed -i '/^\[patch\.crates-io\]$/r /tmp/stub-patch-lines' Cargo.toml
+          grep -A3 '^\[patch\.crates-io\]$' Cargo.toml
+          # 4) The stub trees and the wrapper crate (a new apps/ workspace member).
+          mkdir -p ohos/stubs
+          cp -r ../m4/stubs/rfd ohos/stubs/rfd
+          cp -r ../m4/stubs/arboard ohos/stubs/arboard
+          cp -r ../m4/pdfcraft-native apps/pdfcraft-native
+          # 5) ui-egui: drop eframe's wgpu feature. The only eframe::wgpu use in its sources
+          #    is metal_fullscreen, macOS/test-gated; wgpu stays out of the build unit.
+          sed -i 's/"default_fonts", "wgpu", "glow"/"default_fonts", "glow"/' crates/ui-egui/Cargo.toml
+          grep 'eframe = ' crates/ui-egui/Cargo.toml
+
       - name: Build libpdfcraft_native.so
         env:
           OHOS_SDK_NATIVE: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}
@@ -32,14 +71,14 @@ jobs:
           CC_aarch64_unknown_linux_ohos: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}/llvm/bin/aarch64-unknown-linux-ohos-clang
           AR_aarch64_unknown_linux_ohos: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}/llvm/bin/llvm-ar
         run: |
-          cd pdfcraft_native
-          cargo build --target aarch64-unknown-linux-ohos --release --verbose
+          cd pdfcraft
+          cargo build -p pdfcraft-native --target aarch64-unknown-linux-ohos --release --verbose
           file target/aarch64-unknown-linux-ohos/release/libpdfcraft_native.so
           ls -la target/aarch64-unknown-linux-ohos/release/libpdfcraft_native.so
 
       - name: Upload .so
         uses: actions/upload-artifact@v4
         with:
-          name: libpdfcraft_native
-          path: pdfcraft_native/target/aarch64-unknown-linux-ohos/release/libpdfcraft_native.so
+          name: m4-libpdfcraft_native
+          path: pdfcraft/target/aarch64-unknown-linux-ohos/release/libpdfcraft_native.so
           if-no-files-found: error
