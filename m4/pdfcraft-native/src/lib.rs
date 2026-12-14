@@ -24,6 +24,14 @@ fn openharmony_app(app: OpenHarmonyApp) {
     );
     log::info!("m4: pdfcraft native ability entry");
 
+    // 2-in-1 touchpads surface two-finger scrolls as ArkUI pan gestures (the raw
+    // XComponent axis callback never fires on PC form factors), so the gesture
+    // stream must ride along the raw one: Both keeps raw touch and adds gestures.
+    match app.set_touch_input_delivery(openharmony_ability::TouchInputDelivery::Both) {
+        Ok(()) => log::info!("m4: touch input delivery = Both"),
+        Err(error) => log::warn!("m4: touch input delivery: {error}"),
+    }
+
     // eframe creates the event loop itself (without `with_openharmony_app`), so the ability
     // goes through winit's global OHOS slot, which the event-loop builder falls back to.
     winit::platform::ohos::set_openharmony_app(app);

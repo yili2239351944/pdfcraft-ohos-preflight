@@ -46,16 +46,19 @@ jobs:
           # 1) The egui family: our fork's ohos branch (eframe's OHOS glow integration).
           sed -i "s|https://github.com/storytold/egui.git\", rev = \"f5025284445ea19c35f746d96fc0b75468b3f560\"|https://github.com/yili2239351944/egui.git\", rev = \"${EGUI_OHOS_REV}\"|g" Cargo.toml
           test "$(grep -c 'yili2239351944/egui' Cargo.toml)" -eq 14
-          # 2) winit: our fork's ohos HEAD (set_openharmony_app, run_app_openharmony).
-          sed -i "s|https://github.com/storytold/winit.git\", rev = \"0dfcec0eb62fda5904137a63a6dd0c3d83295f45\"|https://github.com/yili2239351944/winit.git\", rev = \"8ab3822f21d2539f555b948e30f8339913b64544\"|" Cargo.toml
+          # 2) winit: our fork's ohos HEAD (set_openharmony_app, run_app_openharmony,
+          #    touchpad pan → MouseWheel).
+          sed -i "s|https://github.com/storytold/winit.git\", rev = \"0dfcec0eb62fda5904137a63a6dd0c3d83295f45\"|https://github.com/yili2239351944/winit.git\", rev = \"d6464efa3aa06b6b9630eb25154c02ac5f3670ad\"|" Cargo.toml
           grep -q 'yili2239351944/winit' Cargo.toml
           # No mangled TOML from the seds (e.g. stray double quotes).
           ! grep -q '""' Cargo.toml
           # 3) rfd / arboard stubs, as path patches inside [patch.crates-io]
           #    (POSIX `r` form: deterministic, no sed `a`-whitespace ambiguity).
-          printf 'rfd = { path = "ohos/stubs/rfd" }\narboard = { path = "ohos/stubs/arboard" }\n' > /tmp/stub-patch-lines
+          #    The oha fork (mouse-source pan pass-through for 2-in-1 touchpad
+          #    scroll) rides the same patch table as a git patch.
+          printf 'rfd = { path = "ohos/stubs/rfd" }\narboard = { path = "ohos/stubs/arboard" }\nopenharmony-ability = { git = "https://github.com/yili2239351944/openharmony-ability.git", rev = "96db1662e40d27cf0b1fcab83089f308b9b4e495" }\n' > /tmp/stub-patch-lines
           sed -i '/^\[patch\.crates-io\]$/r /tmp/stub-patch-lines' Cargo.toml
-          grep -A3 '^\[patch\.crates-io\]$' Cargo.toml
+          grep -A4 '^\[patch\.crates-io\]$' Cargo.toml
           # 4) The stub trees and the wrapper crate (a new apps/ workspace member).
           mkdir -p ohos/stubs
           cp -r ../m4/stubs/rfd ohos/stubs/rfd
