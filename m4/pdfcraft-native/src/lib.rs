@@ -20,7 +20,7 @@ const CONFIG_DIR: &str = "/data/storage/el2/base/haps/entry/files/PdfCraft";
 fn openharmony_app(app: OpenHarmonyApp) {
     // log → hilog, first, so everything below is recorded.
     ohos_hilog_binding::log::init_once(
-        ohos_hilog_binding::log::Config::default().with_max_level(log::LevelFilter::Info),
+        ohos_hilog_binding::log::Config::default().with_max_level(log::LevelFilter::Debug),
     );
     log::info!("m4: pdfcraft native ability entry");
 
