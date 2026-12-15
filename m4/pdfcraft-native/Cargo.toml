@@ -29,9 +29,11 @@ log = { workspace = true }
 rfd = "0.17.2"
 
 # The OpenHarmony ability entry (#[ability]), the napi module registration and the log → hilog
-# bridge. Versions as M3 (the verified green baseline).
+# bridge. Versions as M3 (the verified green baseline). The derive is pinned exactly: beta.6's
+# expansion calls runtime APIs the 96db166 fork predates (release_bridge_session's env arg,
+# AbilityInitContext::from_object_with_resources, attach_bridge_session's ObjectRef).
 openharmony-ability = "1.0.0-beta.6"
-openharmony-ability-derive = "1.0.0-beta.5"
+openharmony-ability-derive = "=1.0.0-beta.5"
 ohos-arkui-binding = "=0.6.7"
 napi-ohos = "1.2"
 napi-derive-ohos = "1.2"
