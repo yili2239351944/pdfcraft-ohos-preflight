@@ -24,6 +24,24 @@ fn openharmony_app(app: OpenHarmonyApp) {
     );
     log::info!("m4: pdfcraft native ability entry");
 
+    // The `pdfcraft.files` bridge plugin: rfd's file pickers are served by the
+    // ArkTS side (DocumentViewPicker + URI staging). Registering the Rust facade
+    // here lets the generated startup code pair it with the ArkTS factory by id.
+    if let Err(error) = app.register_plugin(rfd::bridge::PdfFilesPlugin) {
+        log::warn!("m5: the pdfcraft.files plugin could not be registered: {error}");
+    } else {
+        log::info!("m5: the pdfcraft.files plugin is registered");
+    }
+    // Every pick and commit goes through this client, from rfd's worker and the
+    // write-sync poller; install it once, before the UI starts.
+    match app.bridge() {
+        Ok(runtime) => {
+            rfd::bridge::set_bridge(runtime.client());
+            log::info!("m5: the pdfcraft.files bridge client is installed");
+        }
+        Err(error) => log::warn!("m5: the bridge runtime is not ready: {error}"),
+    }
+
     // 2-in-1 touchpads surface two-finger scrolls as ArkUI pan gestures (the raw
     // XComponent axis callback never fires on PC form factors), so the gesture
     // stream must ride along the raw one: Both keeps raw touch and adds gestures.

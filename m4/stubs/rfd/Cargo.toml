@@ -3,7 +3,7 @@ name = "rfd"
 version = "0.17.2"
 edition = "2021"
 publish = false
-description = "OpenHarmony stub of rfd 0.17.2: identical API surface, every dialog answers at once with nothing picked"
+description = "OpenHarmony implementation of rfd 0.17.2: pickers over the pdfcraft.files bridge plugin, staged writes committed to the picked URIs"
 
 [lib]
 name = "rfd"
@@ -19,3 +19,10 @@ xdg-portal = []
 
 [dependencies]
 raw-window-handle = "0.6"
+log = "0.4"
+
+# The bridge transport. Versions as the wrapper crate (openharmony-ability
+# itself resolves through the workspace [patch.crates-io] git pin).
+napi-ohos = { version = "1.2", features = ["napi8"] }
+napi-derive-ohos = "1.2"
+openharmony-ability = "1.0.0-beta.6"

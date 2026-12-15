@@ -24,6 +24,10 @@ eframe = { workspace = true, features = ["default_fonts", "glow", "persistence",
 egui = { workspace = true }
 log = { workspace = true }
 
+# rfd resolves to the OpenHarmony stub (workspace [patch.crates-io]): the
+# `pdfcraft.files` bridge plugin's Rust side, registered by the ability entry.
+rfd = "0.17.2"
+
 # The OpenHarmony ability entry (#[ability]), the napi module registration and the log → hilog
 # bridge. Versions as M3 (the verified green baseline).
 openharmony-ability = "1.0.0-beta.6"
