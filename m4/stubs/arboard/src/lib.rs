@@ -48,10 +48,16 @@ fn unknown(what: &str, code: c_int) -> Error {
 
 // ─── The pasteboard C API (database/pasteboard/oh_pasteboard.h) ─────────────
 
+// The OH_* names mirror the C API's own spelling.
+#[allow(non_camel_case_types)]
 type OH_Pasteboard = c_void;
+#[allow(non_camel_case_types)]
 type OH_UdmfData = c_void;
+#[allow(non_camel_case_types)]
 type OH_UdmfRecord = c_void;
+#[allow(non_camel_case_types)]
 type OH_UdsPlainText = c_void;
+#[allow(non_camel_case_types)]
 type OH_UdsHtml = c_void;
 
 extern "C" {
@@ -100,7 +106,7 @@ impl Session {
     }
 
     fn has_type(&self, kind: &str) -> bool {
-        let Some(kind) = CString::new(kind) else { return false };
+        let Some(kind) = CString::new(kind).ok() else { return false };
         unsafe { OH_Pasteboard_HasType(self.pasteboard, kind.as_ptr()) }
     }
 
@@ -180,7 +186,7 @@ impl PlainText {
     }
 
     fn set_content(&self, content: &str) -> bool {
-        let Some(content) = CString::new(content) else { return false };
+        let Some(content) = CString::new(content).ok() else { return false };
         unsafe { OH_UdsPlainText_SetContent(self.inner, content.as_ptr()) == ERR_OK }
     }
 
@@ -207,7 +213,7 @@ impl Html {
     }
 
     fn set_content(&self, content: &str) -> bool {
-        let Some(content) = CString::new(content) else { return false };
+        let Some(content) = CString::new(content).ok() else { return false };
         unsafe { OH_UdsHtml_SetContent(self.inner, content.as_ptr()) == ERR_OK }
     }
 
@@ -444,7 +450,7 @@ pub trait ClearExtLinux: Sized {
 }
 
 impl ClearExtLinux for Clipboard {
-    fn clipboard(self, _selection: LinuxClipboardKind) -> Result<(), Error> {
+    fn clipboard(mut self, _selection: LinuxClipboardKind) -> Result<(), Error> {
         self.clear()
     }
 }
