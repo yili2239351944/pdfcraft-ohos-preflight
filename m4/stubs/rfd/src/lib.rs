@@ -24,19 +24,19 @@ struct DialogState {
 }
 
 impl DialogState {
-    fn add_filter(mut self_state: Self, name: impl Into<String>, extensions: &[impl ToString]) -> Self {
+    fn add_filter(mut self: Self, name: impl Into<String>, extensions: &[impl ToString]) -> Self {
         let pattern = extensions
             .iter()
             .map(|extension| extension.to_string())
             .collect::<Vec<_>>()
             .join(";");
-        self_state.filters.push(FilterSpec { name: name.into(), pattern });
-        self_state
+        self.filters.push(FilterSpec { name: name.into(), pattern });
+        self
     }
 
-    fn set_file_name(mut self_state: Self, file_name: impl Into<String>) -> Self {
-        self_state.file_name = Some(file_name.into());
-        self_state
+    fn set_file_name(mut self: Self, file_name: impl Into<String>) -> Self {
+        self.file_name = Some(file_name.into());
+        self
     }
 }
 
