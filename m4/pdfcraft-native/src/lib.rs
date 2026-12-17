@@ -6,8 +6,6 @@ use openharmony_ability::OpenHarmonyApp;
 use openharmony_ability_derive::ability;
 use pdfcraft_ui_egui::PdfCraftApp;
 
-mod fonts_ohos;
-
 /// The window title, as the desktop app shows it.
 const APP_TITLE: &str = "PdfCraft";
 /// The app id, as the desktop app's `.desktop` file names it.
@@ -145,12 +143,7 @@ fn install_runtime(
     let system = craft::ui::runtime::env::SystemReader::start(move || ctx.request_repaint());
     let windows = std::sync::Arc::new(craft::window::system::SystemWindows);
     let spec = InstallSpec::new(ShellInfo::default().backend(Backend::from_env()), windows).system(system).app_id(APP_ID).frame(frame);
-    // The default candidates list the desktop font directories, which on OpenHarmony
-    // hold nothing: the system's faces live in /system/fonts (fonts_ohos), and without
-    // them the loader draws tofu for every script the app's own faces lack.
-    let fonts = pdfcraft_ui_egui::fonts::ui_fonts(lang)
-        .on_demand(std::sync::Arc::new(fonts_ohos::OhosFontCandidates));
-    craft::ui::shell::embed::install(&cc.egui_ctx, spec, &fonts)
+    craft::ui::shell::embed::install(&cc.egui_ctx, spec, &pdfcraft_ui_egui::fonts::ui_fonts(lang))
         .map(drop)
         .map_err(|error| format!("the runtime could not be installed: {error}"))
 }

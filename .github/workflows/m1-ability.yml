@@ -68,6 +68,14 @@ jobs:
           #    is metal_fullscreen, macOS/test-gated; wgpu stays out of the build unit.
           sed -i 's/"default_fonts", "wgpu", "glow"/"default_fonts", "glow"/' crates/ui-egui/Cargo.toml
           grep 'eframe = ' crates/ui-egui/Cargo.toml
+          # 6) ui-egui fonts: the default on-demand candidates list the desktop font directories,
+          #    which hold nothing on OpenHarmony (its faces live in /system/fonts). The app
+          #    re-installs fonts on the first frame and on every language change, so the OHOS
+          #    candidates must come from the ui_fonts constructor itself.
+          cat ../m4/ohos-fonts-append.rs >> crates/ui-egui/src/fonts.rs
+          sed -i 's/else { fonts.on_demand(Arc::new(SystemCandidates)) }/else { fonts.on_demand(ohos_candidates()) }/' crates/ui-egui/src/fonts.rs
+          sed -i 's/NoCandidates, SEMIBOLD, SystemCandidates, UiFonts/NoCandidates, SEMIBOLD, UiFonts/' crates/ui-egui/src/fonts.rs
+          grep -q 'ohos_candidates()' crates/ui-egui/src/fonts.rs
 
       - name: Build libpdfcraft_native.so
         env:

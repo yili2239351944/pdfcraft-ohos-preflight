@@ -18,9 +18,6 @@ pdfcraft-engine = { workspace = true }
 # ui-egui enables the full feature set on the same crate, so the facade paths below resolve.
 craft = { workspace = true, features = ["ui", "platform", "window"] }
 
-# The Han preference type the on-demand font candidates order the CJK faces by.
-craft-i18n = { workspace = true }
-
 # The window stack, retargeted to the OHOS forks by the workspace root's [patch.crates-io].
 # No "wgpu": the OHOS renderer is glow (direct EGL), and wgpu stays out of the build unit.
 eframe = { workspace = true, features = ["default_fonts", "glow", "persistence", "clipboard"] }
