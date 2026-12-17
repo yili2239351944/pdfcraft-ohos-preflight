@@ -44,19 +44,21 @@ mod ohos_candidates_impl {
         }
     }
 
-    /// The CJK candidates: the Noto CJK collections (their faces span every Han region, plus
-    /// Kana and Hangul), then the system's own faces, the Han preference ordering the regional
-    /// fallbacks as craft's Linux rules do.
+    /// The CJK candidates: the system's own UI face first — a single-face file, so the
+    /// loader cannot land on another region's forms (the Noto collections hold every
+    /// region's face, and the regional pick leaves them on the JP face, whose glyphs
+    /// look foreign in Chinese text). Then the Noto collections (every Han region,
+    /// Kana and Hangul), the other UI face, and the serif and FZ fallbacks.
     fn cjk_files(han: Option<Han>) -> Vec<PathBuf> {
-        let (sans, serif) = match han {
+        let (ui_first, ui_second) = match han {
             Some(Han::Traditional | Han::HongKong) => ("HarmonyOS_Sans_TC.ttf", "HarmonyOS_Sans_SC.ttf"),
             _ => ("HarmonyOS_Sans_SC.ttf", "HarmonyOS_Sans_TC.ttf"),
         };
         [
+            ui_first,
             "NotoSansCJK-Regular.ttc",
+            ui_second,
             "NotoSerifCJK-Regular.ttc",
-            sans,
-            serif,
             "FZHeiT-SC-Regular.ttf",
             "FZHeiT-TC-Regular.ttf",
         ]
