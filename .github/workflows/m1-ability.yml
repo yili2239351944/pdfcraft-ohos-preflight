@@ -56,7 +56,7 @@ jobs:
           #    (POSIX `r` form: deterministic, no sed `a`-whitespace ambiguity).
           #    The oha fork (mouse-source pan pass-through for 2-in-1 touchpad
           #    scroll) rides the same patch table as a git patch.
-          printf 'rfd = { path = "ohos/stubs/rfd" }\narboard = { path = "ohos/stubs/arboard" }\nopenharmony-ability = { git = "https://github.com/yili2239351944/openharmony-ability.git", rev = "1c258087a3da15551d7cb38744c116a2a9015b22" }\n' > /tmp/stub-patch-lines
+          printf 'rfd = { path = "ohos/stubs/rfd" }\narboard = { path = "ohos/stubs/arboard" }\nopenharmony-ability = { git = "https://github.com/yili2239351944/openharmony-ability.git", rev = "8965cff84b02ba7a7342799ef1498b0d81cb719f" }\n' > /tmp/stub-patch-lines
           sed -i '/^\[patch\.crates-io\]$/r /tmp/stub-patch-lines' Cargo.toml
           grep -A4 '^\[patch\.crates-io\]$' Cargo.toml
           # 4) The stub trees and the wrapper crate (a new apps/ workspace member).
