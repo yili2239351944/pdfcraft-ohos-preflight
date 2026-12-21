@@ -10,8 +10,8 @@ const engine = 'crates/engine/src/ocr.rs';
 {
   const s = fs.readFileSync(ocrLib, 'utf8');
   if (!s.includes('pub mod ohos_system;')) {
-    if (!s.includes('pub mod ocrs;')) {
-      console.error('::error::crates/ocr/src/lib.rs has no `pub mod ocrs;` to anchor on');
+    if (!s.includes('mod ocrs;')) {
+      console.error('::error::crates/ocr/src/lib.rs has no `mod ocrs;` to anchor on');
       process.exit(1);
     }
     fs.appendFileSync(
