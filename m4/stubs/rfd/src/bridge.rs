@@ -105,6 +105,27 @@ pub struct CommitResponse {
 
 impl_bridge_napi_type!(CommitResponse, "pdfcraft.files.CommitResponse");
 
+#[napi(object)]
+#[derive(Clone, Debug)]
+pub struct OcrRequest {
+    /// The sandbox file holding the RGBA raster the app wants read.
+    pub path: String,
+    pub width: i32,
+    pub height: i32,
+}
+
+impl_bridge_napi_type!(OcrRequest, "pdfcraft.files.OcrRequest");
+
+#[napi(object)]
+#[derive(Clone, Debug)]
+pub struct OcrResponse {
+    /// `{"lines":[[{"t":"...","x0":..,"y0":..,"x1":..,"y1":..}]]}` — the system OCR’s
+    /// words in reading order, each box in image pixels.
+    pub json: String,
+}
+
+impl_bridge_napi_type!(OcrResponse, "pdfcraft.files.OcrResponse");
+
 /// The ability entry installs the bridge client here once the session is up.
 static CLIENT: OnceLock<BridgeClient> = OnceLock::new();
 
@@ -161,6 +182,62 @@ pub async fn pick(
         }
     }
     Ok(response)
+}
+
+/// Reads `rgba` (row-major, top-left origin, exactly `width * height * 4`
+/// bytes) with the system OCR through the ArkTS plugin: Core Vision Kit reads
+/// Chinese, which the app’s own Latin-only models cannot. Blocks the calling
+/// worker thread until the answer arrives — the OCR pipeline runs on its own
+/// thread, so that is where it belongs. `PDFCRAFT_OHOS_FILES_DIR` is the sandbox
+/// folder the plugin can read from.
+pub fn system_ocr(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<Vec<(String, [f32; 4])>>, String> {
+    let client = CLIENT
+        .get()
+        .ok_or_else(|| "the pdfcraft.files bridge client is not installed".to_owned())?;
+    let base = std::env::var_os("PDFCRAFT_OHOS_FILES_DIR")
+        .map(PathBuf::from)
+        .ok_or_else(|| "the files directory is not configured".to_owned())?;
+    let dir = base.join("ocr");
+    std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
+    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let path = dir.join(format!("input-{seq}.rgba"));
+    std::fs::write(&path, rgba).map_err(|error| error.to_string())?;
+    let request = OcrRequest {
+        path: path.to_string_lossy().into_owned(),
+        width: width as i32,
+        height: height as i32,
+    };
+    let response = block_on(client.call_async::<PdfFilesPlugin, OcrRequest, OcrResponse>(
+        "ocr",
+        request,
+        BridgeCallOptions::with_timeout_ms(120_000),
+    ));
+    let _ = std::fs::remove_file(&path);
+    let response = response.map_err(|error| error.to_string())?;
+    let parsed: serde_json::Value =
+        serde_json::from_str(&response.json).map_err(|error| error.to_string())?;
+    let mut lines = Vec::new();
+    for line in parsed["lines"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
+        let mut words = Vec::new();
+        for word in line.as_array().map(Vec::as_slice).unwrap_or(&[]) {
+            let text = word["t"].as_str().unwrap_or_default().to_owned();
+            if text.is_empty() {
+                continue;
+            }
+            let rect = [
+                word["x0"].as_f64().unwrap_or(0.0) as f32,
+                word["y0"].as_f64().unwrap_or(0.0) as f32,
+                word["x1"].as_f64().unwrap_or(0.0) as f32,
+                word["y1"].as_f64().unwrap_or(0.0) as f32,
+            ];
+            words.push((text, rect));
+        }
+        if !words.is_empty() {
+            lines.push(words);
+        }
+    }
+    Ok(lines)
 }
 
 /// Starts watching `path` and commits every completed write to `uri`.

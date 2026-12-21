@@ -15,6 +15,8 @@ const APP_ICON_PNG: &[u8] = include_bytes!("../../../assets/app-icon/hicolor/256
 /// PdfCraft's data folder inside the app sandbox, read by the settings resolution's `EnvVar`
 /// rule. Set before anything below touches the settings.
 const CONFIG_DIR: &str = "/data/storage/el2/base/haps/entry/files/PdfCraft";
+/// The sandbox folder the files plugin stages into (the OCR scratch files go under it).
+const OHOS_FILES_DIR: &str = "/data/storage/el2/base/haps/entry/files/PdfCraft/ohos-files";
 
 #[ability]
 fn openharmony_app(app: OpenHarmonyApp) {

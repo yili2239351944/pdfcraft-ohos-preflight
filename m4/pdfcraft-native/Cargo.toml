@@ -13,6 +13,8 @@ crate-type = ["cdylib"]
 # The app this bootstraps (crates/ui-egui holds all the app code; apps/pdfcraft is the desktop bin).
 pdfcraft-ui-egui = { workspace = true }
 pdfcraft-engine = { workspace = true }
+# The system OCR hook's types (Core Vision Kit through the ArkTS plugin).
+pdfcraft-ocr = { workspace = true }
 
 # The framework facade: the runtime the bootstrap installs on the eframe context.
 # ui-egui enables the full feature set on the same crate, so the facade paths below resolve.

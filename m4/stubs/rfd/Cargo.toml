@@ -20,6 +20,8 @@ xdg-portal = []
 [dependencies]
 raw-window-handle = "0.6"
 log = "0.4"
+# The OCR answer is one JSON string from the ArkTS side.
+serde_json = "1"
 
 # The bridge transport. Versions as the wrapper crate (openharmony-ability
 # itself resolves through the workspace [patch.crates-io] git pin).

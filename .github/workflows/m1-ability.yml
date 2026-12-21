@@ -76,6 +76,10 @@ jobs:
           sed -i 's/else { fonts.on_demand(Arc::new(SystemCandidates)) }/else { fonts.on_demand(ohos_candidates()) }/' crates/ui-egui/src/fonts.rs
           sed -i 's/NoCandidates, SEMIBOLD, SystemCandidates, UiFonts/NoCandidates, SEMIBOLD, UiFonts/' crates/ui-egui/src/fonts.rs
           grep -q 'ohos_candidates()' crates/ui-egui/src/fonts.rs
+          # 8) OCR: the system engine (Core Vision Kit) becomes the Automatic engine on
+          #    OHOS — it reads Chinese, which the Latin-only ocrs models cannot.
+          cp ../m4/ohos-ocr.rs crates/ocr/src/ohos_system.rs
+          node ../m4/ocr-engine-patch.mjs
       - name: Build libpdfcraft_native.so
         env:
           OHOS_SDK_NATIVE: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}
