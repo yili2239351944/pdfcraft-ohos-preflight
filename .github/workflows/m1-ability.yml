@@ -77,7 +77,8 @@ jobs:
           sed -i 's/NoCandidates, SEMIBOLD, SystemCandidates, UiFonts/NoCandidates, SEMIBOLD, UiFonts/' crates/ui-egui/src/fonts.rs
           grep -q 'ohos_candidates()' crates/ui-egui/src/fonts.rs
           # 7) craft-libs: the diagnosis branch (touchscreen pinch instrumentation).
-          sed -i 's|storytold/craft-libs"|yili2239351944/craft-libs"|g; s|rev = "9888a585552d872ec94734daf064f96a0a25c41e"|rev = "a409ccd2b160c4d3a3c82ea1cb3fcb67dd681725"|g' Cargo.toml
+          find . -name Cargo.toml -not -path "./target/*" -exec sed -i 's|storytold/craft-libs"|yili2239351944/craft-libs"|g; s|rev = "9888a585552d872ec94734daf064f96a0a25c41e"|rev = "a409ccd2b160c4d3a3c82ea1cb3fcb67dd681725"|g' {} +
+          ! grep -rq "storytold/craft-libs" --include=Cargo.toml .
           grep -q 'yili2239351944/craft-libs' Cargo.toml
           # The lock still pins the old craft-libs source; a fresh resolution is required.
           rm -f Cargo.lock
