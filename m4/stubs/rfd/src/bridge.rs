@@ -211,7 +211,7 @@ pub fn system_ocr(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<Vec<(Strin
     let response = block_on(client.call_async::<PdfFilesPlugin, OcrRequest, OcrResponse>(
         "ocr",
         request,
-        BridgeCallOptions::with_timeout_ms(120_000),
+        BridgeCallOptions::default().with_timeout_ms(120_000),
     ));
     let _ = std::fs::remove_file(&path);
     let response = response.map_err(|error| error.to_string())?;
