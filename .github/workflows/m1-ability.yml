@@ -80,6 +80,11 @@ jobs:
           #    OHOS — it reads Chinese, which the Latin-only ocrs models cannot.
           cp ../m4/ohos-ocr.rs crates/ocr/src/ohos_system.rs
           node ../m4/ocr-engine-patch.mjs
+          # 9) craft-libs: the diagnosis branch (pinch input tracing).
+          find . -name Cargo.toml -not -path "./target/*" -exec sed -i 's|storytold/craft-libs"|yili2239351944/craft-libs"|g; s|rev = "9888a585552d872ec94734daf064f96a0a25c41e"|rev = "a409ccd2b160c4d3a3c82ea1cb3fcb67dd681725"|g' {} +
+          ! grep -rq "storytold/craft-libs" --include=Cargo.toml .
+          grep -q 'yili2239351944/craft-libs' Cargo.toml
+          rm -f Cargo.lock
       - name: Build libpdfcraft_native.so
         env:
           OHOS_SDK_NATIVE: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}
