@@ -22,6 +22,23 @@ const engine = 'crates/engine/src/ocr.rs';
   }
 }
 
+// 1b) crates/ocr/src/ocrs.rs: the language list the UI offers, extended with the
+// scripts the system OCR reads (the ocrs models themselves still read only Latin).
+{
+  const p = 'crates/ocr/src/ocrs.rs';
+  const t = fs.readFileSync(p, 'utf8');
+  const old = 'pub const LANGUAGES: &[(&str, &str)] = &[("en", "English")];';
+  const next =
+    'pub const LANGUAGES: &[(&str, &str)] = &[("en", "English"), ("zh", "Simplified Chinese"), ("zh-Hant", "Traditional Chinese"), ("ja", "Japanese"), ("ko", "Korean")];';
+  if (t.includes(old)) {
+    fs.writeFileSync(p, t.replace(old, next));
+    console.log('ocrs: language list extended');
+  } else if (!t.includes('("zh", "Simplified Chinese")')) {
+    console.error('::error::crates/ocr/src/ocrs.rs LANGUAGES anchor missing');
+    process.exit(1);
+  }
+}
+
 // 2) crates/engine/src/ocr.rs: the system engine helper + the Automatic arm.
 let s = fs.readFileSync(engine, 'utf8');
 
