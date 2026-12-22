@@ -36,6 +36,12 @@ fn openharmony_app(app: OpenHarmonyApp) {
     }
     // Every pick and commit goes through this client, from rfd's worker and the
     // write-sync poller; install it once, before the UI starts.
+    // The system OCR (Core Vision Kit) reads Chinese through the ArkTS plugin;
+    // install the hook before the UI's OCR can run.
+    std::env::set_var("PDFCRAFT_OHOS_FILES_DIR", OHOS_FILES_DIR);
+    pdfcraft_ocr::ohos_system::set_hook(|image: &pdfcraft_ocr::OcrImage| {
+        rfd::bridge::system_ocr(image.width(), image.height(), image.rgba())
+    });
     match app.bridge() {
         Ok(runtime) => {
             rfd::bridge::set_bridge(runtime.client());
