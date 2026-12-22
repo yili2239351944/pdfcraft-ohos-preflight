@@ -94,5 +94,22 @@ if (s.includes(oldAvail)) {
   console.log('engine: available() counts the system OCR');
 }
 
+// 4) The UI's disabled-button reason learns the system engine too.
+const oldReason = `        EngineChoice::Auto => match (ocrs, tesseract) {
+            (true, _) | (false, Ok(())) => None,
+            (false, Err(why)) => Some(format!("{}; {why}", models_missing())),
+        },`;
+const newReason = `        EngineChoice::Auto => match (ocrs, tesseract, system_engine().is_some()) {
+            (true, _, _) | (false, Ok(()), _) | (false, _, true) => None,
+            (false, Err(why), false) => Some(format!("{}; {why}", models_missing())),
+        },`;
+if (s.includes(oldReason)) {
+  s = s.replace(oldReason, newReason);
+  console.log('engine: unavailable reason counts the system OCR');
+} else if (!s.includes('system_engine().is_some()) {')) {
+  console.error('::error::crates/engine/src/ocr.rs unavailable-reason anchor missing');
+  process.exit(1);
+}
+
 fs.writeFileSync(engine, s);
 console.log('engine patch done');
