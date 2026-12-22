@@ -48,7 +48,7 @@ jobs:
           test "$(grep -c 'yili2239351944/egui' Cargo.toml)" -eq 14
           # 2) winit: our fork's ohos HEAD (set_openharmony_app, run_app_openharmony,
           #    touchpad pan → MouseWheel).
-          sed -i "s|https://github.com/storytold/winit.git\", rev = \"0dfcec0eb62fda5904137a63a6dd0c3d83295f45\"|https://github.com/yili2239351944/winit.git\", rev = \"1628cbd1b832be755b8e32142bf9995470eee200\"|" Cargo.toml
+          sed -i "s|https://github.com/storytold/winit.git\", rev = \"0dfcec0eb62fda5904137a63a6dd0c3d83295f45\"|https://github.com/yili2239351944/winit.git\", rev = \"222c4e8e130e026f4189b2b7b2f4b46cf9945dc4\"|" Cargo.toml
           grep -q 'yili2239351944/winit' Cargo.toml
           # No mangled TOML from the seds (e.g. stray double quotes).
           ! grep -q '""' Cargo.toml
@@ -80,11 +80,6 @@ jobs:
           #    OHOS — it reads Chinese, which the Latin-only ocrs models cannot.
           cp ../m4/ohos-ocr.rs crates/ocr/src/ohos_system.rs
           node ../m4/ocr-engine-patch.mjs
-          # 9) craft-libs: the diagnosis branch (pinch input tracing).
-          find . -name Cargo.toml -not -path "./target/*" -exec sed -i 's|storytold/craft-libs"|yili2239351944/craft-libs"|g; s|rev = "9888a585552d872ec94734daf064f96a0a25c41e"|rev = "a409ccd2b160c4d3a3c82ea1cb3fcb67dd681725"|g' {} +
-          ! grep -rq "storytold/craft-libs" --include=Cargo.toml .
-          grep -q 'yili2239351944/craft-libs' Cargo.toml
-          rm -f Cargo.lock
       - name: Build libpdfcraft_native.so
         env:
           OHOS_SDK_NATIVE: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}
