@@ -26,6 +26,15 @@ fn openharmony_app(app: OpenHarmonyApp) {
     );
     log::info!("m4: pdfcraft native ability entry");
 
+    // The UI follows the system language: the app's language preference is Auto by
+    // default and resolves through the locale variables, which OHOS does not set.
+    // Seed them from the ability's configuration so a Chinese system shows Chinese.
+    let language = app.config().language;
+    if !language.is_empty() {
+        std::env::set_var("LANG", &language);
+        log::info!("m4: system language = {language}");
+    }
+
     // The `pdfcraft.files` bridge plugin: rfd's file pickers are served by the
     // ArkTS side (DocumentViewPicker + URI staging). Registering the Rust facade
     // here lets the generated startup code pair it with the ArkTS factory by id.
