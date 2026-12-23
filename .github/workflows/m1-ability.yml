@@ -48,7 +48,7 @@ jobs:
           test "$(grep -c 'yili2239351944/egui' Cargo.toml)" -eq 14
           # 2) winit: our fork's ohos HEAD (set_openharmony_app, run_app_openharmony,
           #    touchpad pan → MouseWheel).
-          sed -i "s|https://github.com/storytold/winit.git\", rev = \"0dfcec0eb62fda5904137a63a6dd0c3d83295f45\"|https://github.com/yili2239351944/winit.git\", rev = \"222c4e8e130e026f4189b2b7b2f4b46cf9945dc4\"|" Cargo.toml
+          sed -i "s|https://github.com/storytold/winit.git\", rev = \"0dfcec0eb62fda5904137a63a6dd0c3d83295f45\"|https://github.com/yili2239351944/winit.git\", rev = \"7da59c4c7f9621886f0e5fa4e7d8dbd039d21ebb\"|" Cargo.toml
           grep -q 'yili2239351944/winit' Cargo.toml
           # No mangled TOML from the seds (e.g. stray double quotes).
           ! grep -q '""' Cargo.toml
@@ -56,7 +56,7 @@ jobs:
           #    (POSIX `r` form: deterministic, no sed `a`-whitespace ambiguity).
           #    The oha fork (mouse-source pan pass-through for 2-in-1 touchpad
           #    scroll) rides the same patch table as a git patch.
-          printf 'rfd = { path = "ohos/stubs/rfd" }\narboard = { path = "ohos/stubs/arboard" }\nopenharmony-ability = { git = "https://github.com/yili2239351944/openharmony-ability.git", rev = "8965cff84b02ba7a7342799ef1498b0d81cb719f" }\n' > /tmp/stub-patch-lines
+          printf 'rfd = { path = "ohos/stubs/rfd" }\narboard = { path = "ohos/stubs/arboard" }\nopenharmony-ability = { git = "https://github.com/yili2239351944/openharmony-ability.git", rev = "197f3cc16e3d12962e38e7f9b80051e8ee40d5d5" }\n' > /tmp/stub-patch-lines
           sed -i '/^\[patch\.crates-io\]$/r /tmp/stub-patch-lines' Cargo.toml
           grep -A4 '^\[patch\.crates-io\]$' Cargo.toml
           # 4) The stub trees and the wrapper crate (a new apps/ workspace member).
