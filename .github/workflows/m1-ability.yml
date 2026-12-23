@@ -48,7 +48,7 @@ jobs:
           test "$(grep -c 'yili2239351944/egui' Cargo.toml)" -eq 14
           # 2) winit: our fork's ohos HEAD (set_openharmony_app, run_app_openharmony,
           #    touchpad pan → MouseWheel).
-          sed -i "s|https://github.com/storytold/winit.git\", rev = \"0dfcec0eb62fda5904137a63a6dd0c3d83295f45\"|https://github.com/yili2239351944/winit.git\", rev = \"d8196e7f8889ee25c49ce4c15a194a1b3b9d3567\"|" Cargo.toml
+          sed -i "s|https://github.com/storytold/winit.git\", rev = \"0dfcec0eb62fda5904137a63a6dd0c3d83295f45\"|https://github.com/yili2239351944/winit.git\", rev = \"92c2c1a434d30b1b4d469958e5413068ab8c0a0f\"|" Cargo.toml
           grep -q 'yili2239351944/winit' Cargo.toml
           # No mangled TOML from the seds (e.g. stray double quotes).
           ! grep -q '""' Cargo.toml
