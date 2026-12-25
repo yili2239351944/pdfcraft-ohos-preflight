@@ -91,7 +91,6 @@ jobs:
           OHOS_SDK_NATIVE: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}
 
           CARGO_PROFILE_RELEASE_STRIP: symbols
-          CARGO_PROFILE_RELEASE_LTO: fat
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_LINKER: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}/llvm/bin/aarch64-unknown-linux-ohos-clang
           CC_aarch64_unknown_linux_ohos: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}/llvm/bin/aarch64-unknown-linux-ohos-clang
           AR_aarch64_unknown_linux_ohos: ${{ steps.ohos-sdk.outputs.ohos_sdk_native }}/llvm/bin/llvm-ar
