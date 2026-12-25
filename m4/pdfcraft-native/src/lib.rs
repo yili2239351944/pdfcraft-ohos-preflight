@@ -211,9 +211,9 @@ fn rss_kib() -> u64 {
 }
 
 impl<A: eframe::App + 'static> eframe::App for PerfProbe<A> {
-    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         self.tick();
-        self.inner.update(ctx, frame);
+        self.inner.ui(ui, frame);
     }
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         self.inner.save(storage);
