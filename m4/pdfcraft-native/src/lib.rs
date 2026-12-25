@@ -172,6 +172,54 @@ fn install_runtime(
         .map_err(|error| format!("the runtime could not be installed: {error}"))
 }
 
+/// Wraps the app to record the rendering cadence and the process footprint: one info line
+/// every ten seconds, so scrolling and memory on a device can be measured from the logs.
+struct PerfProbe<A: eframe::App> {
+    inner: A,
+    frames: u32,
+    last: std::time::Instant,
+}
+
+impl<A: eframe::App> PerfProbe<A> {
+    fn new(inner: A) -> Self {
+        Self { inner, frames: 0, last: std::time::Instant::now() }
+    }
+    fn tick(&mut self) {
+        self.frames += 1;
+        let elapsed = self.last.elapsed();
+        if elapsed < std::time::Duration::from_secs(10) {
+            return;
+        }
+        let fps = f64::from(self.frames) / elapsed.as_secs_f64();
+        self.frames = 0;
+        self.last = std::time::Instant::now();
+        log::info!("m7: fps {fps:.1}, rss {}", rss_kib());
+    }
+}
+
+/// Resident set size in KiB from /proc/self/statm (field 2, pages * 4 KiB).
+fn rss_kib() -> u64 {
+    let Ok(statm) = std::fs::read_to_string("/proc/self/statm") else {
+        return 0;
+    };
+    let pages = statm
+        .split_whitespace()
+        .nth(1)
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(0);
+    pages * 4
+}
+
+impl<A: eframe::App + 'static> eframe::App for PerfProbe<A> {
+    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        self.tick();
+        self.inner.update(ctx, frame);
+    }
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        self.inner.save(storage);
+    }
+}
+
 /// Build the [`eframe::AppCreator`] closure that initializes [`PdfCraftApp`] once the window and renderer are ready.
 fn app_creator(frame: craft::window::policy::Decision, lang: pdfcraft_ui_egui::i18n::Lang) -> eframe::AppCreator<'static> {
     Box::new(move |cc| {
@@ -200,6 +248,6 @@ fn app_creator(frame: craft::window::policy::Decision, lang: pdfcraft_ui_egui::i
         app.reopen_last_files(&[]);
         app.startup_time = Some(std::time::Instant::now());
         log::info!("m4: entering the UI event loop");
-        Ok(Box::new(app))
+        Ok(Box::new(PerfProbe::new(app)))
     })
 }
