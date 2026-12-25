@@ -259,7 +259,8 @@ impl<A: eframe::App + 'static> eframe::App for PerfProbe<A> {
         self.inner.raw_input_hook(ctx, raw_input);
     }
 }
- that initializes [`PdfCraftApp`] once the window and renderer are ready.
+
+/// Build the [`eframe::AppCreator`] closure that initializes [`PdfCraftApp`] once the window and renderer are ready.
 fn app_creator(frame: craft::window::policy::Decision, lang: pdfcraft_ui_egui::i18n::Lang) -> eframe::AppCreator<'static> {
     Box::new(move |cc| {
         install_runtime(cc, frame, lang)?;
