@@ -184,12 +184,14 @@ struct PerfProbe<A: eframe::App> {
     over_33: u32,
     over_50: u32,
     idle_gaps: u32,
+    ui_sum_ms: f64,
+    ui_frames: u32,
 }
 
 impl<A: eframe::App> PerfProbe<A> {
     fn new(inner: A) -> Self {
         let now = std::time::Instant::now();
-        Self { inner, frames: 0, last_log: now, last_frame: now, sum_ms: 0.0, max_ms: 0.0, over_33: 0, over_50: 0, idle_gaps: 0 }
+        Self { inner, frames: 0, last_log: now, last_frame: now, sum_ms: 0.0, max_ms: 0.0, over_33: 0, over_50: 0, idle_gaps: 0, ui_sum_ms: 0.0, ui_frames: 0 }
     }
     fn tick(&mut self) {
         let now = std::time::Instant::now();
@@ -223,8 +225,9 @@ impl<A: eframe::App> PerfProbe<A> {
         let fps_wall = f64::from(self.frames) / window.as_secs_f64();
         let fps_active = if self.sum_ms > 0.0 { f64::from(self.frames) / (self.sum_ms / 1000.0) } else { 0.0 };
         let avg_ms = self.sum_ms / f64::from(self.frames.max(1));
+        let ui_avg_ms = self.ui_sum_ms / f64::from(self.ui_frames.max(1));
         log::info!(
-            "m7: fps {fps_active:.1} (wall {fps_wall:.1}), avg {avg_ms:.1} ms, max {:.1} ms, >33ms {} >50ms {} of {}, idle {}, rss {}",
+            "m7: fps {fps_active:.1} (wall {fps_wall:.1}), avg {avg_ms:.1} ms (ui {ui_avg_ms:.1} ms), max {:.1} ms, >33ms {} >50ms {} of {}, idle {}, rss {}",
             self.max_ms,
             self.over_33,
             self.over_50,
@@ -238,6 +241,8 @@ impl<A: eframe::App> PerfProbe<A> {
         self.over_33 = 0;
         self.over_50 = 0;
         self.idle_gaps = 0;
+        self.ui_sum_ms = 0.0;
+        self.ui_frames = 0;
         self.last_log = now;
     }
 }
@@ -261,7 +266,11 @@ impl<A: eframe::App + 'static> eframe::App for PerfProbe<A> {
     }
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         self.tick();
+        let started = std::time::Instant::now();
         self.inner.ui(ui, frame);
+        let cost = started.elapsed().as_secs_f64() * 1000.0;
+        self.ui_sum_ms += cost;
+        self.ui_frames += 1;
     }
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         self.inner.save(storage);
