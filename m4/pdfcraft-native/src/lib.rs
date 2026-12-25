@@ -177,58 +177,56 @@ fn install_runtime(
 struct PerfProbe<A: eframe::App> {
     inner: A,
     frames: u32,
-    last: std::time::Instant,
+    last_log: std::time::Instant,
+    last_frame: std::time::Instant,
+    sum_ms: f64,
+    max_ms: f64,
+    over_33: u32,
+    over_50: u32,
 }
 
 impl<A: eframe::App> PerfProbe<A> {
     fn new(inner: A) -> Self {
-        Self { inner, frames: 0, last: std::time::Instant::now() }
+        let now = std::time::Instant::now();
+        Self { inner, frames: 0, last_log: now, last_frame: now, sum_ms: 0.0, max_ms: 0.0, over_33: 0, over_50: 0 }
     }
     fn tick(&mut self) {
+        let now = std::time::Instant::now();
+        let delta_ms = now.duration_since(self.last_frame).as_secs_f64() * 1000.0;
+        self.last_frame = now;
         self.frames += 1;
-        let elapsed = self.last.elapsed();
-        if elapsed < std::time::Duration::from_secs(10) {
+        self.sum_ms += delta_ms;
+        if delta_ms > self.max_ms {
+            self.max_ms = delta_ms;
+        }
+        if delta_ms > 33.0 {
+            self.over_33 += 1;
+        }
+        if delta_ms > 50.0 {
+            self.over_50 += 1;
+        }
+        let window = now.duration_since(self.last_log);
+        if window < std::time::Duration::from_secs(10) {
             return;
         }
-        let fps = f64::from(self.frames) / elapsed.as_secs_f64();
+        let fps = f64::from(self.frames) / window.as_secs_f64();
+        let avg_ms = self.sum_ms / f64::from(self.frames.max(1));
+        log::info!(
+            "m7: fps {fps:.1}, avg {avg_ms:.1} ms, max {:.1} ms, >33ms {} >50ms {} of {}, rss {}",
+            self.max_ms,
+            self.over_33,
+            self.over_50,
+            self.frames,
+            rss_kib()
+        );
         self.frames = 0;
-        self.last = std::time::Instant::now();
-        log::info!("m7: fps {fps:.1}, rss {}", rss_kib());
+        self.sum_ms = 0.0;
+        self.max_ms = 0.0;
+        self.over_33 = 0;
+        self.over_50 = 0;
+        self.last_log = now;
     }
 }
-
-/// Resident set size in KiB from /proc/self/statm (field 2, pages * 4 KiB).
-fn rss_kib() -> u64 {
-    let Ok(statm) = std::fs::read_to_string("/proc/self/statm") else {
-        return 0;
-    };
-    let pages = statm
-        .split_whitespace()
-        .nth(1)
-        .and_then(|v| v.parse::<u64>().ok())
-        .unwrap_or(0);
-    pages * 4
-}
-
-impl<A: eframe::App + 'static> eframe::App for PerfProbe<A> {
-    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
-        self.inner.logic(ctx, frame);
-    }
-    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        self.tick();
-        self.inner.ui(ui, frame);
-    }
-    fn save(&mut self, storage: &mut dyn eframe::Storage) {
-        self.inner.save(storage);
-    }
-    fn on_exit(&mut self, gl: Option<&eframe::glow::Context>) {
-        self.inner.on_exit(gl);
-    }
-    fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
-        self.inner.raw_input_hook(ctx, raw_input);
-    }
-}
-
 /// Build the [`eframe::AppCreator`] closure that initializes [`PdfCraftApp`] once the window and renderer are ready.
 fn app_creator(frame: craft::window::policy::Decision, lang: pdfcraft_ui_egui::i18n::Lang) -> eframe::AppCreator<'static> {
     Box::new(move |cc| {
