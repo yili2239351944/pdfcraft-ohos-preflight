@@ -227,7 +227,39 @@ impl<A: eframe::App> PerfProbe<A> {
         self.last_log = now;
     }
 }
-/// Build the [`eframe::AppCreator`] closure that initializes [`PdfCraftApp`] once the window and renderer are ready.
+
+/// Resident set size in KiB from /proc/self/statm (field 2, pages * 4 KiB).
+fn rss_kib() -> u64 {
+    let Ok(statm) = std::fs::read_to_string("/proc/self/statm") else {
+        return 0;
+    };
+    let pages = statm
+        .split_whitespace()
+        .nth(1)
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(0);
+    pages * 4
+}
+
+impl<A: eframe::App + 'static> eframe::App for PerfProbe<A> {
+    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        self.inner.logic(ctx, frame);
+    }
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        self.tick();
+        self.inner.ui(ui, frame);
+    }
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        self.inner.save(storage);
+    }
+    fn on_exit(&mut self, gl: Option<&eframe::glow::Context>) {
+        self.inner.on_exit(gl);
+    }
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        self.inner.raw_input_hook(ctx, raw_input);
+    }
+}
+ that initializes [`PdfCraftApp`] once the window and renderer are ready.
 fn app_creator(frame: craft::window::policy::Decision, lang: pdfcraft_ui_egui::i18n::Lang) -> eframe::AppCreator<'static> {
     Box::new(move |cc| {
         install_runtime(cc, frame, lang)?;
