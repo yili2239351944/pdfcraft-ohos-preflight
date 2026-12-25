@@ -211,12 +211,21 @@ fn rss_kib() -> u64 {
 }
 
 impl<A: eframe::App + 'static> eframe::App for PerfProbe<A> {
+    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        self.inner.logic(ctx, frame);
+    }
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         self.tick();
         self.inner.ui(ui, frame);
     }
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         self.inner.save(storage);
+    }
+    fn on_exit(&mut self, gl: Option<&eframe::glow::Context>) {
+        self.inner.on_exit(gl);
+    }
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        self.inner.raw_input_hook(ctx, raw_input);
     }
 }
 
