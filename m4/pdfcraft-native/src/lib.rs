@@ -21,8 +21,15 @@ const OHOS_FILES_DIR: &str = "/data/storage/el2/base/haps/entry/files/PdfCraft/o
 #[ability]
 fn openharmony_app(app: OpenHarmonyApp) {
     // log → hilog, first, so everything below is recorded.
+    let max_level = match std::env::var("PDFCRAFT_LOG").unwrap_or_default().to_ascii_lowercase().as_str() {
+        "trace" => log::LevelFilter::Trace,
+        "debug" => log::LevelFilter::Debug,
+        "warn" => log::LevelFilter::Warn,
+        "error" => log::LevelFilter::Error,
+        _ => log::LevelFilter::Info,
+    };
     ohos_hilog_binding::log::init_once(
-        ohos_hilog_binding::log::Config::default().with_max_level(log::LevelFilter::Debug),
+        ohos_hilog_binding::log::Config::default().with_max_level(max_level),
     );
     log::info!("m4: pdfcraft native ability entry");
 
