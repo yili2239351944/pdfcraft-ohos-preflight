@@ -183,17 +183,28 @@ struct PerfProbe<A: eframe::App> {
     max_ms: f64,
     over_33: u32,
     over_50: u32,
+    idle_gaps: u32,
 }
 
 impl<A: eframe::App> PerfProbe<A> {
     fn new(inner: A) -> Self {
         let now = std::time::Instant::now();
-        Self { inner, frames: 0, last_log: now, last_frame: now, sum_ms: 0.0, max_ms: 0.0, over_33: 0, over_50: 0 }
+        Self { inner, frames: 0, last_log: now, last_frame: now, sum_ms: 0.0, max_ms: 0.0, over_33: 0, over_50: 0, idle_gaps: 0 }
     }
     fn tick(&mut self) {
         let now = std::time::Instant::now();
         let delta_ms = now.duration_since(self.last_frame).as_secs_f64() * 1000.0;
         self.last_frame = now;
+        // The UI repaints on demand: a gap of hundreds of milliseconds is the app idling
+        // between interactions, not a slow frame. Exclude it from the cadence.
+        if delta_ms > 200.0 {
+            self.idle_gaps += 1;
+            if now.duration_since(self.last_log) >= std::time::Duration::from_secs(10) {
+                log::info!("m7: idle (last gap {delta_ms:.0} ms), rss {}", rss_kib());
+                self.last_log = now;
+            }
+            return;
+        }
         self.frames += 1;
         self.sum_ms += delta_ms;
         if delta_ms > self.max_ms {
@@ -209,14 +220,16 @@ impl<A: eframe::App> PerfProbe<A> {
         if window < std::time::Duration::from_secs(10) {
             return;
         }
-        let fps = f64::from(self.frames) / window.as_secs_f64();
+        let fps_wall = f64::from(self.frames) / window.as_secs_f64();
+        let fps_active = if self.sum_ms > 0.0 { f64::from(self.frames) / (self.sum_ms / 1000.0) } else { 0.0 };
         let avg_ms = self.sum_ms / f64::from(self.frames.max(1));
         log::info!(
-            "m7: fps {fps:.1}, avg {avg_ms:.1} ms, max {:.1} ms, >33ms {} >50ms {} of {}, rss {}",
+            "m7: fps {fps_active:.1} (wall {fps_wall:.1}), avg {avg_ms:.1} ms, max {:.1} ms, >33ms {} >50ms {} of {}, idle {}, rss {}",
             self.max_ms,
             self.over_33,
             self.over_50,
             self.frames,
+            self.idle_gaps,
             rss_kib()
         );
         self.frames = 0;
@@ -224,6 +237,7 @@ impl<A: eframe::App> PerfProbe<A> {
         self.max_ms = 0.0;
         self.over_33 = 0;
         self.over_50 = 0;
+        self.idle_gaps = 0;
         self.last_log = now;
     }
 }
