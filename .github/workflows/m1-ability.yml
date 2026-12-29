@@ -56,7 +56,7 @@ jobs:
           #    (POSIX `r` form: deterministic, no sed `a`-whitespace ambiguity).
           #    The oha fork (mouse-source pan pass-through for 2-in-1 touchpad
           #    scroll) rides the same patch table as a git patch.
-          printf 'rfd = { path = "ohos/stubs/rfd" }\narboard = { path = "ohos/stubs/arboard" }\nopenharmony-ability = { git = "https://github.com/yili2239351944/openharmony-ability.git", rev = "40b20e2c01858b214bfe38dd407a01e0a0cef2bf" }\n' > /tmp/stub-patch-lines
+          printf 'rfd = { path = "ohos/stubs/rfd" }\narboard = { path = "ohos/stubs/arboard" }\nopenharmony-ability = { git = "https://github.com/yili2239351944/openharmony-ability.git", rev = "e0000b22af9f2769d0439badb123ee0484faab0f" }\n' > /tmp/stub-patch-lines
           sed -i '/^\[patch\.crates-io\]$/r /tmp/stub-patch-lines' Cargo.toml
           grep -A4 '^\[patch\.crates-io\]$' Cargo.toml
           # 4) The stub trees and the wrapper crate (a new apps/ workspace member).
@@ -64,7 +64,6 @@ jobs:
           cp -r ../m4/stubs/rfd ohos/stubs/rfd
           cp -r ../m4/stubs/arboard ohos/stubs/arboard
           cp -r ../m4/pdfcraft-native apps/pdfcraft-native
-          node ../m4/input-diag-patch.mjs
           # 5) ui-egui: drop eframe's wgpu feature. The only eframe::wgpu use in its sources
           #    is metal_fullscreen, macOS/test-gated; wgpu stays out of the build unit.
           sed -i 's/"default_fonts", "wgpu", "glow"/"default_fonts", "glow"/' crates/ui-egui/Cargo.toml
