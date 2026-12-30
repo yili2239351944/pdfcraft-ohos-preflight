@@ -48,7 +48,7 @@ jobs:
           test "$(grep -c 'yili2239351944/egui' Cargo.toml)" -eq 14
           # 2) winit: our fork's ohos HEAD (set_openharmony_app, run_app_openharmony,
           #    touchpad pan → MouseWheel).
-          sed -i "s|https://github.com/storytold/winit.git\", rev = \"0dfcec0eb62fda5904137a63a6dd0c3d83295f45\"|https://github.com/yili2239351944/winit.git\", rev = \"af8feaf54e0b9e321990d2724fe301278fd31f1b\"|" Cargo.toml
+          sed -i "s|https://github.com/storytold/winit.git\", rev = \"0dfcec0eb62fda5904137a63a6dd0c3d83295f45\"|https://github.com/yili2239351944/winit.git\", rev = \"adbcb0827211f65035404973d7de530ebb63f447\"|" Cargo.toml
           grep -q 'yili2239351944/winit' Cargo.toml
           # No mangled TOML from the seds (e.g. stray double quotes).
           ! grep -q '""' Cargo.toml
@@ -64,12 +64,6 @@ jobs:
           cp -r ../m4/stubs/rfd ohos/stubs/rfd
           cp -r ../m4/stubs/arboard ohos/stubs/arboard
           cp -r ../m4/pdfcraft-native apps/pdfcraft-native
-          node ../m4/perf-probe-patch.mjs
-          cargo fetch --manifest-path Cargo.toml --target aarch64-unknown-linux-ohos
-          find "$HOME/.cargo/git/checkouts" -path '*/craft-libs-*/crates/pages/src/ui/view.rs' -print0 | while IFS= read -r -d '' view; do
-            echo "patching $view"
-            node ../m4/perf-view-patch.mjs "$view"
-          done
           # 5) ui-egui: drop eframe's wgpu feature and OHOS accesskit tree building.
           sed -i 's/"default_fonts", "wgpu", "glow", "accesskit", "persistence"/"default_fonts", "glow", "persistence"/' crates/ui-egui/Cargo.toml
           grep 'eframe = ' crates/ui-egui/Cargo.toml
