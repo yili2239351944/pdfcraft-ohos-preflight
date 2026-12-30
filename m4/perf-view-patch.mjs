@@ -1,6 +1,13 @@
 import fs from 'node:fs';
+import nodePath from 'node:path';
 
 const path = process.argv[2] || 'crates/pages/src/ui/view.rs';
+const manifest = nodePath.join(nodePath.dirname(path), '../../Cargo.toml');
+let manifestText = fs.readFileSync(manifest, 'utf8');
+if (!/^\s*log\s*=/m.test(manifestText)) {
+  manifestText = manifestText.replace('[dependencies]\n', '[dependencies]\nlog = "0.4"\n');
+  fs.writeFileSync(manifest, manifestText);
+}
 let src = fs.readFileSync(path, 'utf8');
 if (src.includes('m22v: total')) process.exit(0);
 
