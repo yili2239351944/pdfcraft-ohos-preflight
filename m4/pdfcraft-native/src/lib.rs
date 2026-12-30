@@ -186,12 +186,28 @@ struct PerfProbe<A: eframe::App> {
     idle_gaps: u32,
     ui_sum_ms: f64,
     ui_frames: u32,
+    logic_sum_ms: f64,
+    logic_calls: u32,
 }
 
 impl<A: eframe::App> PerfProbe<A> {
     fn new(inner: A) -> Self {
         let now = std::time::Instant::now();
-        Self { inner, frames: 0, last_log: now, last_frame: now, sum_ms: 0.0, max_ms: 0.0, over_33: 0, over_50: 0, idle_gaps: 0, ui_sum_ms: 0.0, ui_frames: 0 }
+        Self {
+            inner,
+            frames: 0,
+            last_log: now,
+            last_frame: now,
+            sum_ms: 0.0,
+            max_ms: 0.0,
+            over_33: 0,
+            over_50: 0,
+            idle_gaps: 0,
+            ui_sum_ms: 0.0,
+            ui_frames: 0,
+            logic_sum_ms: 0.0,
+            logic_calls: 0,
+        }
     }
     fn tick(&mut self) {
         let now = std::time::Instant::now();
@@ -226,8 +242,11 @@ impl<A: eframe::App> PerfProbe<A> {
         let fps_active = if self.sum_ms > 0.0 { f64::from(self.frames) / (self.sum_ms / 1000.0) } else { 0.0 };
         let avg_ms = self.sum_ms / f64::from(self.frames.max(1));
         let ui_avg_ms = self.ui_sum_ms / f64::from(self.ui_frames.max(1));
+        let logic_avg_ms = self.logic_sum_ms / f64::from(self.logic_calls.max(1));
         log::info!(
-            "m7: fps {fps_active:.1} (wall {fps_wall:.1}), avg {avg_ms:.1} ms (ui {ui_avg_ms:.1} ms), max {:.1} ms, >33ms {} >50ms {} of {}, idle {}, rss {}",
+            "m7: fps {fps_active:.1} (wall {fps_wall:.1}), avg {avg_ms:.1} ms (ui {ui_avg_ms:.1} ms x{}, logic {logic_avg_ms:.1} ms x{}), max {:.1} ms, >33ms {} >50ms {} of {}, idle {}, rss {}",
+            self.ui_frames,
+            self.logic_calls,
             self.max_ms,
             self.over_33,
             self.over_50,
@@ -235,6 +254,7 @@ impl<A: eframe::App> PerfProbe<A> {
             self.idle_gaps,
             rss_kib()
         );
+
         self.frames = 0;
         self.sum_ms = 0.0;
         self.max_ms = 0.0;
@@ -243,6 +263,8 @@ impl<A: eframe::App> PerfProbe<A> {
         self.idle_gaps = 0;
         self.ui_sum_ms = 0.0;
         self.ui_frames = 0;
+        self.logic_sum_ms = 0.0;
+        self.logic_calls = 0;
         self.last_log = now;
     }
 }
@@ -262,7 +284,10 @@ fn rss_kib() -> u64 {
 
 impl<A: eframe::App + 'static> eframe::App for PerfProbe<A> {
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        let started = std::time::Instant::now();
         self.inner.logic(ctx, frame);
+        self.logic_sum_ms += started.elapsed().as_secs_f64() * 1000.0;
+        self.logic_calls += 1;
     }
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         self.tick();

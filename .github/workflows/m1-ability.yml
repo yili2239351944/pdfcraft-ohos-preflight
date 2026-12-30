@@ -64,6 +64,7 @@ jobs:
           cp -r ../m4/stubs/rfd ohos/stubs/rfd
           cp -r ../m4/stubs/arboard ohos/stubs/arboard
           cp -r ../m4/pdfcraft-native apps/pdfcraft-native
+          node ../m4/perf-probe-patch.mjs
           # 5) ui-egui: drop eframe's wgpu feature. The only eframe::wgpu use in its sources
           #    is metal_fullscreen, macOS/test-gated; wgpu stays out of the build unit.
           sed -i 's/"default_fonts", "wgpu", "glow"/"default_fonts", "glow"/' crates/ui-egui/Cargo.toml
@@ -84,6 +85,7 @@ jobs:
           #     craft-i18n checkout at the rev this app pins (without it the UI is English only).
           git clone --quiet --filter=blob:none https://github.com/storytold/craft-i18n /tmp/craft-i18n
           git -C /tmp/craft-i18n checkout --quiet "$(cat craft-i18n.rev)"
+          cat ../m4/i18n-zh-append.tsv >> /tmp/craft-i18n/locales/zh-hans/pdfcraft.tsv
           echo "CRAFT_I18N_DIR=/tmp/craft-i18n" >> "$GITHUB_ENV"
           ls /tmp/craft-i18n/locales | head -5
       - name: Build libpdfcraft_native.so
