@@ -48,7 +48,7 @@ jobs:
           test "$(grep -c 'yili2239351944/egui' Cargo.toml)" -eq 14
           # 2) winit: our fork's ohos HEAD (set_openharmony_app, run_app_openharmony,
           #    touchpad pan → MouseWheel).
-          sed -i "s|https://github.com/storytold/winit.git\", rev = \"0dfcec0eb62fda5904137a63a6dd0c3d83295f45\"|https://github.com/yili2239351944/winit.git\", rev = \"eae995b8e50c327a143667d25278f791bceca26c\"|" Cargo.toml
+          sed -i "s|https://github.com/storytold/winit.git\", rev = \"0dfcec0eb62fda5904137a63a6dd0c3d83295f45\"|https://github.com/yili2239351944/winit.git\", rev = \"b2345ad42eb4da3007e852c297a4fb6a8ae158d4\"|" Cargo.toml
           grep -q 'yili2239351944/winit' Cargo.toml
           # No mangled TOML from the seds (e.g. stray double quotes).
           ! grep -q '""' Cargo.toml
@@ -84,6 +84,7 @@ jobs:
           git clone --quiet --filter=blob:none https://github.com/storytold/craft-i18n /tmp/craft-i18n
           git -C /tmp/craft-i18n checkout --quiet "$(cat craft-i18n.rev)"
           cat ../m4/i18n-zh-append.tsv >> /tmp/craft-i18n/locales/zh-hans/pdfcraft.tsv
+          cat ../m4/i18n-zh-common-append.tsv >> /tmp/craft-i18n/locales/zh-hans/common.tsv
           echo "CRAFT_I18N_DIR=/tmp/craft-i18n" >> "$GITHUB_ENV"
           ls /tmp/craft-i18n/locales | head -5
       - name: Build libpdfcraft_native.so
