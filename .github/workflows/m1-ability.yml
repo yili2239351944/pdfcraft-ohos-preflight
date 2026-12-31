@@ -66,7 +66,7 @@ jobs:
           cp -r ../m4/pdfcraft-native apps/pdfcraft-native
           cargo fetch --manifest-path Cargo.toml --target aarch64-unknown-linux-ohos
           for repo in $(find "$HOME/.cargo/git/checkouts" -maxdepth 2 -type d -name '9888a58' -path '*craft-libs-*'); do
-            git -C "$repo" apply --verbose "$GITHUB_WORKSPACE/m4/upstream-5315.patch"
+            node "$GITHUB_WORKSPACE/m4/upstream-5315.mjs" "$repo"
           done
           # 5) ui-egui: drop eframe's wgpu feature and OHOS accesskit tree building.
           sed -i 's/"default_fonts", "wgpu", "glow", "accesskit", "persistence"/"default_fonts", "glow", "persistence"/' crates/ui-egui/Cargo.toml
