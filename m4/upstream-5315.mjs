@@ -41,7 +41,7 @@ edit(picturesPath, [
   ],
   [
     '    #[prop]\n    hold_detail: bool,\n',
-    '    #[prop]\n    hold_detail: bool,\n    #[prop]\n    gapless: bool,\n',
+    '    #[prop]\n    hold_detail: bool,\n    /// Pages meet with no gap between them: a picture must reach its placed far edge so no paper strip shows at the seam.\n    #[prop]\n    gapless: bool,\n',
   ],
   [
     '        PagePictures { common: Common::new(), source, pages, owner, paper, hold_detail: false, describer: None }\n',
