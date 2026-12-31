@@ -1,0 +1,339 @@
+From 22e92a3ea626e9f7a09def4ce6fde8f3c5c43bd9 Mon Sep 17 00:00:00 2001
+From: Jay Imdahl <65082683+binaerverkehr@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 10:27:21 +0100
+Subject: [PATCH] pages: show each page picture texel for texel (#5315)
+
+* pages: show each page picture texel for texel
+
+* pages: cover shared edges on gapless page pictures
+
+When page_gaps is false and a pixel-aligned page rect snaps 1 device pixel larger than its aspect-preserving texture, painting with ThumbFit::Contain leaves a 1-pixel paper strip along the seam (even with placed.rect, because fit_rect centers the narrower texture). Fall back to ThumbFit::Cover on placed.rect in that case so adjacent gapless pages stay flush, while keeping texel-for-texel painting for matching gapless pages and separated pages.
+
+* pages: ask gapless page pictures at the unsnapped size
+
+Snapping both edges of a gapless page changes its height in pixels by one as
+the view scrolls; asking at that side gave a new exact picture, so every
+visible page re-rendered on sub-pixel scroll steps.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01FypgCXNomWeGUu3duixKdm
+
+---------
+
+Co-authored-by: Martin Ball <martin.ball@ucscaregroup.co.uk>
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ crates/pages/src/ui/view.rs                   |  14 +-
+ crates/pages/src/ui/view/pictures.rs          |  43 +++++-
+ crates/pages/tests/it/views.rs                | 127 ++++++++++++++++++
+ .../src/primitives/textures/thumbnails.rs     |  13 +-
+ 4 files changed, 186 insertions(+), 11 deletions(-)
+
+diff --git a/crates/pages/src/ui/view.rs b/crates/pages/src/ui/view.rs
+index bf4cc739450..a92ff1503e2 100644
+--- a/crates/pages/src/ui/view.rs
++++ b/crates/pages/src/ui/view.rs
+@@ -1215,13 +1215,17 @@ fn run_pass(
+         let (thumbs, details) = page_stores(&ctx, cx.id, picture_options(&ctx));
+         thumbs.hold(pointer_zoom);
+         let ppp = ctx.pixels_per_point();
+-        let ask = |page: usize, side: f32, priority: Priority| thumbs.state(&ctx, source, &page, &ThumbRequest::for_cell(side, ppp), priority);
++        // At the page's exact size in pixels, so `PagePictures` can show the picture texel for texel.
++        let ask = |page: usize, side: f32, priority: Priority| thumbs.state(&ctx, source, &page, &ThumbRequest::exact(side, ppp), priority);
+         let pages: Vec<PlacedPage> = rows
+             .iter()
+             .map(|&page| {
+                 let rect = drawn_frame.screen_rect(&drawn.layout.rects[page], &shown, pixel_scale, state.page_gaps);
+                 let band = (drawn.layout.bands[page].0 as f32 * ratio as f32, drawn.layout.bands[page].1 as f32 * ratio as f32);
+-                let picture = ask(page, rect.width().max(rect.height()), Priority::VISIBLE);
++                // The side from the page's unsnapped size: gapless pages snap both edges, so their size in pixels
++                // changes by one as the view scrolls, and each change would ask for a new picture.
++                let unsnapped = drawn_frame.screen_rect(&drawn.layout.rects[page], &shown, None, state.page_gaps).size();
++                let picture = ask(page, unsnapped.x.max(unsnapped.y), Priority::VISIBLE);
+                 let picture_revision = matches!(picture, TextureState::Ready(_)).then(|| source.page_revision(page)).flatten();
+                 let mut placed = PlacedPage::new(page, rect, drawn.scale * ratio, band).showing(picture);
+                 placed.picture_revision = picture_revision;
+@@ -1320,8 +1324,10 @@ fn run_pass(
+         let bar_shapes = slot.take_after(&ctx);
+ 
+         // The part in view waits while the view zooms or moves.
+-        let pictures =
+-            PagePictures::new(source, &pages, cx.id, paper).label(words.text.clone()).hold_detail(pointer_zoom || travel != 0.0 || bar_drag);
++        let pictures = PagePictures::new(source, &pages, cx.id, paper)
++            .label(words.text.clone())
++            .hold_detail(pointer_zoom || travel != 0.0 || bar_drag)
++            .gapless(!state.page_gaps);
+         match describer {
+             Some(describer) => pictures.describer(describer).show_at(ui, cx.rect),
+             None => pictures.show_at(ui, cx.rect),
+diff --git a/crates/pages/src/ui/view/pictures.rs b/crates/pages/src/ui/view/pictures.rs
+index 835c2c7bb69..cc4db6dbb81 100644
+--- a/crates/pages/src/ui/view/pictures.rs
++++ b/crates/pages/src/ui/view/pictures.rs
+@@ -10,10 +10,10 @@ use craft_ui::canvas::DetailPlan;
+ use craft_ui::canvas::PixelRect;
+ use craft_ui::contract::{Access, Common, Component, Cx, DisabledLook, MeasureCx, NoValue, Outcome, PaintUi, Role};
+ use craft_ui::primitives::textures::{
+-    Priority, StateLook, TextureState, TextureStoreOptions, ThumbPaint, ThumbRequest, ThumbnailOptions, Thumbnails, texture_side,
++    Priority, StateLook, TextureState, TextureStoreOptions, ThumbFit, ThumbPaint, ThumbRequest, ThumbnailOptions, Thumbnails, texture_side,
+ };
+ use craft_ui::style::{ComponentStyle, DataColor, StyleCx};
+-use egui::{Context, Id, Rect, Response, Vec2, pos2};
++use egui::{Context, Id, Rect, Response, Vec2, pos2, vec2};
+ 
+ /// The options of the page view's picture stores: textures up to the context's side, kept as pages are.
+ pub(super) fn picture_options(ctx: &Context) -> ThumbnailOptions {
+@@ -174,6 +174,9 @@ pub(super) struct PagePictures<'a> {
+     // The page store's hold is set where its requests are, in the view's pass, so only the detail hold is a prop.
+     #[prop]
+     hold_detail: bool,
++    /// Pages meet with no gap between them: a picture must reach its placed far edge so no paper strip shows at the seam.
++    #[prop]
++    gapless: bool,
+     /// The description of the text under the pages.
+     #[prop]
+     describer: Option<&'a dyn AccessDescriber>,
+@@ -181,7 +184,7 @@ pub(super) struct PagePictures<'a> {
+ 
+ impl<'a> PagePictures<'a> {
+     pub(super) fn new(source: &'a dyn PageSource, pages: &'a [PlacedPage], owner: Id, paper: DataColor) -> Self {
+-        PagePictures { common: Common::new(), source, pages, owner, paper, hold_detail: false, describer: None }
++        PagePictures { common: Common::new(), source, pages, owner, paper, hold_detail: false, gapless: false, describer: None }
+     }
+ }
+ 
+@@ -224,12 +227,14 @@ impl Component for PagePictures<'_> {
+             let band = Rect::from_min_max(pos2(placed.rect.min.x, placed.rect.min.y + top), pos2(placed.rect.max.x, placed.rect.min.y + bottom))
+                 .intersect(inside);
+             painter.painter = base.with_clip_rect(band);
+-            thumbs.paint(&painter, placed.rect, &placed.picture, &paint);
++            let (target, fit) = texel_aligned(placed.rect, &placed.picture, ppp, self.gapless);
++            thumbs.paint(&painter, target, &placed.picture, &paint.fit(fit));
+             if let Some(detail) = Detail::of(placed.rect, band, side, ppp) {
+                 let state = details.state(&ctx, self.source, &placed.page, &detail.request, Priority::VISIBLE);
+                 // Only a picture of this region: another region's stand-in would sit in the wrong place.
+                 if matches!(state, TextureState::Ready(_)) {
+-                    details.paint(&painter, detail.rect, &state, &paint);
++                    let (target, fit) = texel_aligned(detail.rect, &state, ppp, false);
++                    details.paint(&painter, target, &state, &paint.fit(fit));
+                 }
+             }
+         }
+@@ -250,6 +255,32 @@ impl Component for PagePictures<'_> {
+     }
+ }
+ 
++/// Rendered sizes a picture may differ from its place by, in pixels, and still be shown texel for texel: the side is
++/// rounded to whole pixels and the renderer rounds the other side again.
++const TEXEL_SLACK: f32 = 2.0;
++
++/// Where a ready `picture` of `rect` shows texel for texel, and how it fits: from `rect`'s corner on the pixel grid,
++/// at the picture's own size, when that is within [`TEXEL_SLACK`] of `rect` in pixels. Scaled by even a pixel, the
++/// picture would be resampled and every line and glyph blurred (storytold/pdfcraft#8820). A stand-in at another zoom
++/// and a picture lowered past the texture side are fitted into `rect` as before (`ThumbFit::Contain`). When
++/// `cover_edges` is set for gapless pages and the picture stops short of `rect`'s rounded far edge, `ThumbFit::Cover`
++/// fills `rect` so neighboring pages stay flush without a 1-pixel paper strip (`Contain` would still letterbox it).
++fn texel_aligned(rect: Rect, picture: &TextureState, ppp: f32, cover_edges: bool) -> (Rect, ThumbFit) {
++    let TextureState::Ready(texture) = picture else { return (rect, ThumbFit::Contain) };
++    let texels = texture.size_vec2();
++    if !ppp.is_finite() || ppp <= 0.0 || (texels - rect.size() * ppp).abs().max_elem() >= TEXEL_SLACK {
++        return (rect, ThumbFit::Contain);
++    }
++    let min_px = vec2((rect.min.x * ppp).round(), (rect.min.y * ppp).round());
++    if cover_edges {
++        let max_px = vec2((rect.max.x * ppp).round(), (rect.max.y * ppp).round());
++        if min_px.x + texels.x < max_px.x || min_px.y + texels.y < max_px.y {
++            return (rect, ThumbFit::Cover);
++        }
++    }
++    (Rect::from_min_max(pos2(min_px.x / ppp, min_px.y / ppp), pos2((min_px.x + texels.x) / ppp, (min_px.y + texels.y) / ppp)), ThumbFit::Contain)
++}
++
+ /// Whether `page` at `shown` needs a detail texture on a device with `side` max texture side.
+ pub(super) fn detail_needed(page: Rect, shown: Rect, side: u32, ppp: f32) -> bool {
+     Detail::of(page, shown, side, ppp).is_some()
+@@ -288,7 +319,7 @@ impl Detail {
+         let (w, h) = (size.width as f32, size.height as f32);
+         let part = Rect::from_min_max(pos2(r.x0 as f32 / w, r.y0 as f32 / h), pos2(r.x1 as f32 / w, r.y1 as f32 / h));
+         let longest = r.width().max(r.height()).unsigned_abs().div_ceil(plan.factor);
+-        let request = ThumbRequest::for_cell(longest as f32 / ppp, ppp).region(part);
++        let request = ThumbRequest::exact(longest as f32 / ppp, ppp).region(part);
+         let at = |f: egui::Pos2| pos2(page.min.x + f.x * page.width(), page.min.y + f.y * page.height());
+         Some(Detail { request, rect: Rect::from_min_max(at(part.min), at(part.max)) })
+     }
+diff --git a/crates/pages/tests/it/views.rs b/crates/pages/tests/it/views.rs
+index 060818b04b4..4d9f3b14c74 100644
+--- a/crates/pages/tests/it/views.rs
++++ b/crates/pages/tests/it/views.rs
+@@ -156,6 +156,45 @@ fn raster_page_placement_aligns_its_origin_and_hit_geometry_to_device_pixels() {
+     }
+ }
+ 
++#[trial]
++fn a_page_picture_maps_texel_for_texel_onto_device_pixels() {
++    // A zoom whose page side is not a whole multiple of 16 pixels at any of these scales (storytold/pdfcraft#8820).
++    for ppp in [1.0, 1.25, 2.0] {
++        let pages = DemoPages::new(1);
++        let mut state = state_with(|s| {
++            s.fit = Fit::None;
++            s.zoom = 0.873;
++        });
++        let mut fixture = Fixture::new(move |ui| {
++            PageView::new("Pages", &pages, &mut state, PAPER).show(ui, |_, _| ());
++        });
++        fixture.pixels_per_point(ppp).room(vec2(907.0, 631.0)).idle(4);
++        let shapes = fixture.frame_shapes();
++        let textures = fixture.ctx().tex_manager();
++        let textures = textures.read();
++        // The page picture: the one textured mesh not drawn from the font atlas.
++        let (drawn, texels) = shapes
++            .iter()
++            .find_map(|shape| match shape {
++                egui::Shape::Mesh(mesh) if mesh.texture_id != egui::TextureId::default() => {
++                    let size = textures.meta(mesh.texture_id)?.size;
++                    let span = |pick: fn(&egui::epaint::Vertex) -> egui::Pos2| {
++                        mesh.vertices.iter().fold(egui::Rect::NOTHING, |r, v| r.union(egui::Rect::from_pos(pick(v))))
++                    };
++                    let uv = span(|v| v.uv);
++                    Some((span(|v| v.pos), vec2(uv.width() * size[0] as f32, uv.height() * size[1] as f32)))
++                }
++                _ => None,
++            })
++            .expect("the page picture is painted");
++        let pixels = drawn.size() * ppp;
++        assert!((pixels - texels).length() < 0.01, "at {ppp}x the picture's {texels:?} texels are drawn over {pixels:?} pixels");
++        for edge in [drawn.left(), drawn.top()] {
++            assert!((edge * ppp - (edge * ppp).round()).abs() < 0.01, "at {ppp}x the picture starts between pixels");
++        }
++    }
++}
++
+ #[trial]
+ fn gapless_raster_pages_meet_on_device_pixels() {
+     for ppp in [1.0, 1.25, 1.5, 2.0] {
+@@ -182,6 +221,94 @@ fn gapless_raster_pages_meet_on_device_pixels() {
+     }
+ }
+ 
++#[trial]
++fn gapless_page_pictures_cover_their_shared_edges() {
++    // In gapless TwoUp with pixel-aligned pages, a page's snapped width can be 1 device pixel wider than its
++    // aspect-preserving texture; the painted picture must still reach every shared edge with its neighbor, while
++    // matching gapless pages stay texel for texel.
++    let mut saw_short_texture = false;
++    let mut saw_exact_match = false;
++    for ppp in [1.0, 1.25, 1.5, 2.0] {
++        for zoom in [0.43, 0.501, 0.537] {
++            let pages = DemoPages::new(4);
++            let mut state = state_with(|s| {
++                s.display = PageDisplay::TwoUp;
++                s.fit = Fit::None;
++                s.zoom = zoom;
++                s.page_gaps = false;
++                s.continuous = true;
++            });
++            let placed = Rc::new(RefCell::new(Vec::new()));
++            let out_rects = Rc::clone(&placed);
++            let mut fixture = Fixture::new(move |ui| {
++                let out = PageView::new("Pages", &pages, &mut state, PAPER).pixel_aligned_pages().show(ui, |_, _| {});
++                *out_rects.borrow_mut() = out.pages.iter().map(|p| p.rect).collect();
++            });
++            fixture.pixels_per_point(ppp).room(vec2(907.0, 831.0)).idle(4);
++            let placed = placed.borrow().clone();
++            assert!(placed.len() >= 2);
++            let shapes = fixture.frame_shapes();
++            let textures = fixture.ctx().tex_manager();
++            let textures = textures.read();
++            let drawn: Vec<(egui::Rect, egui::Vec2)> = shapes
++                .iter()
++                .filter_map(|shape| match shape {
++                    egui::Shape::Mesh(mesh) if mesh.texture_id != egui::TextureId::default() => {
++                        let size = textures.meta(mesh.texture_id)?.size;
++                        let span = |pick: fn(&egui::epaint::Vertex) -> egui::Pos2| {
++                            mesh.vertices.iter().fold(egui::Rect::NOTHING, |r, v| r.union(egui::Rect::from_pos(pick(v))))
++                        };
++                        let uv = span(|v| v.uv);
++                        Some((span(|v| v.pos), vec2(uv.width() * size[0] as f32, uv.height() * size[1] as f32)))
++                    }
++                    _ => None,
++                })
++                .collect();
++            assert_eq!(drawn.len(), placed.len());
++            for (place, &(paint, texels)) in placed.iter().zip(&drawn) {
++                let min_px = vec2((place.min.x * ppp).round(), (place.min.y * ppp).round());
++                let max_px = vec2((place.max.x * ppp).round(), (place.max.y * ppp).round());
++                if min_px.x + texels.x < max_px.x || min_px.y + texels.y < max_px.y {
++                    saw_short_texture = true;
++                } else if (min_px + texels - max_px).length() < 0.01 {
++                    saw_exact_match = true;
++                    let pixels = paint.size() * ppp;
++                    assert!(
++                        (pixels - texels).length() < 0.01,
++                        "at {ppp}x zoom {zoom}, matching gapless page drew {texels:?} texels over {pixels:?} pixels"
++                    );
++                }
++                assert!(
++                    paint.left() * ppp <= min_px.x + 0.01
++                        && paint.top() * ppp <= min_px.y + 0.01
++                        && paint.right() * ppp >= max_px.x - 0.01
++                        && paint.bottom() * ppp >= max_px.y - 0.01,
++                    "at {ppp}x zoom {zoom}, painted {paint:?} did not cover placed {place:?} (texels {texels:?})"
++                );
++            }
++            // The two pages in the first row meet horizontally with no uncovered strip between their painted pictures.
++            assert_eq!(placed[0].right(), placed[1].left(), "placed rects should meet at {ppp}x zoom {zoom}: {placed:?}");
++            assert!(
++                drawn[0].0.right() >= drawn[1].0.left() - 0.01 / ppp,
++                "at {ppp}x zoom {zoom}, left picture {:?} stops short of right picture {:?} (placed {:?})",
++                drawn[0].0,
++                drawn[1].0,
++                &placed[..2]
++            );
++            if drawn.len() >= 4 {
++                assert!(
++                    drawn[0].0.bottom() >= drawn[2].0.top() - 0.01 / ppp,
++                    "at {ppp}x zoom {zoom}, top picture {:?} stops short of bottom picture {:?}",
++                    drawn[0].0,
++                    drawn[2].0
++                );
++            }
++        }
++    }
++    assert!(saw_short_texture, "test should exercise a gapless page whose texture is narrower than its snapped rect");
++    assert!(saw_exact_match, "test should also exercise a gapless page whose texture matches its snapped rect");
++}
++
+ #[trial]
+ fn floating_page_scrollbars_use_narrower_tracks_and_keep_the_same_page_layout() {
+     let measure = |floating: bool| {
+diff --git a/crates/ui-contract/src/primitives/textures/thumbnails.rs b/crates/ui-contract/src/primitives/textures/thumbnails.rs
+index e8d6b587c35..05cc5d70d72 100644
+--- a/crates/ui-contract/src/primitives/textures/thumbnails.rs
++++ b/crates/ui-contract/src/primitives/textures/thumbnails.rs
+@@ -21,7 +21,8 @@ use std::time::Duration;
+ #[derive(Clone, Copy, Debug, PartialEq)]
+ #[non_exhaustive]
+ pub struct ThumbRequest {
+-    /// The longest side of the picture, in pixels: a multiple of 16.
++    /// The longest side of the picture, in pixels: a multiple of 16 ([`for_cell`](Self::for_cell)), or the exact
++    /// side of a picture shown texel for texel ([`exact`](Self::exact)).
+     pub side: u32,
+     /// Pixels per point of the screen it shows on.
+     pub pixels_per_point: f32,
+@@ -49,6 +50,16 @@ impl ThumbRequest {
+         ThumbRequest { side, pixels_per_point, region: None }
+     }
+ 
++    /// The request for a picture shown texel for texel, `points` long on its longer side on a screen of
++    /// `pixels_per_point`: the side is that length in whole pixels, at least 1 and at most `MAX_TEXTURE`. A page view
++    /// asks this way, since a [`for_cell`](Self::for_cell) side up to 15 pixels longer would be scaled down onto the
++    /// page and blur its text; each pixel the length changes asks for a new picture.
++    pub fn exact(points: f32, pixels_per_point: f32) -> ThumbRequest {
++        let pixels = points * pixels_per_point;
++        let side = if pixels.is_finite() { pixels.round().clamp(1.0, MAX_TEXTURE as f32) as u32 } else { 1 };
++        ThumbRequest { side, pixels_per_point, region: None }
++    }
++
+     /// The request for the part `region` of the frame (fractions of the frame, 0 to 1).
+     #[must_use]
+     pub fn region(self, region: Rect) -> ThumbRequest {
